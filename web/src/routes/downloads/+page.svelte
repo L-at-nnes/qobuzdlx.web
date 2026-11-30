@@ -4,7 +4,6 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ImportList from '#lib/components/ImportList.svelte';
-	import LogPanel from '#lib/components/LogPanel.svelte';
 	import NowDownloading from '#lib/components/NowDownloading.svelte';
 	import QueueEstimate from '#lib/components/QueueEstimate.svelte';
 	import QueueRow from '#lib/components/QueueRow.svelte';
@@ -170,7 +169,6 @@
 		</section>
 	{/if}
 
-	<LogPanel />
 </div>
 
 <style>

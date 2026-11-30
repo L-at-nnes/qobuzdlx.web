@@ -13,6 +13,7 @@
 	const destinations: { href: string; label: () => string; icon: IconName }[] = [
 		{ href: '/', label: () => t('nav.search'), icon: 'search' },
 		{ href: '/downloads', label: () => t('nav.downloads'), icon: 'queue' },
+		{ href: '/journal', label: () => t('log.title'), icon: 'log' },
 		{ href: '/settings', label: () => t('nav.settings'), icon: 'settings' }
 	];
 
@@ -240,7 +241,7 @@
 			inset: auto 0 0 0;
 			z-index: 20;
 			display: grid;
-			grid-template-columns: repeat(3, 1fr);
+			grid-template-columns: repeat(4, 1fr);
 			padding-bottom: env(safe-area-inset-bottom);
 			border-top: 1px solid var(--line-soft);
 			background: var(--bg);

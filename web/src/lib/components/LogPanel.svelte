@@ -3,16 +3,14 @@
 	import { describeLog, t } from '#lib/i18n/index.svelte.ts';
 	import { downloads } from '#lib/state/downloads.svelte.ts';
 	import Button from './Button.svelte';
-	import Icon from './Icon.svelte';
 
-	let open = $state(false);
 	let list = $state<HTMLElement>();
 	let follow = true;
 
 	// Keeps the end of the log in view while the reader has not scrolled away from it
 	$effect(() => {
 		void downloads.log.length;
-		if (open && follow && list) list.scrollTop = list.scrollHeight;
+		if (follow && list) list.scrollTop = list.scrollHeight;
 	});
 
 	function onscroll() {
@@ -27,71 +25,40 @@
 
 <section class="log" aria-labelledby="log-title">
 	<div class="head">
-		<h2 id="log-title">
-			<button type="button" class="disclosure" aria-expanded={open} onclick={() => (open = !open)}>
-				<Icon name={open ? 'chevron-down' : 'chevron-right'} size={18} />
-				<Icon name="log" size={17} />
-				{t('log.title')}
-			</button>
-		</h2>
-		{#if open}
-			<div class="tools">
-				<Button size="sm" variant="ghost" icon="download" href={LOG_EXPORT_URL}>
-					{t('log.export')}
-				</Button>
-				<Button size="sm" variant="ghost" icon="trash" onclick={clear} disabled={downloads.log.length === 0}>
-					{t('log.clear')}
-				</Button>
-			</div>
-		{/if}
+		<h1 id="log-title">{t('log.title')}</h1>
+		<div class="tools">
+			<Button size="sm" variant="ghost" icon="download" href={LOG_EXPORT_URL}>
+				{t('log.export')}
+			</Button>
+			<Button size="sm" variant="ghost" icon="trash" onclick={clear} disabled={downloads.log.length === 0}>
+				{t('log.clear')}
+			</Button>
+		</div>
 	</div>
 
-	{#if open}
-		{#if downloads.log.length === 0}
-			<p class="muted empty">{t('log.empty')}</p>
-		{:else}
-			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<div class="lines" bind:this={list} {onscroll} role="region" tabindex="0" aria-label={t('log.title')}>
+	{#if downloads.log.length === 0}
+		<p class="muted empty">{t('log.empty')}</p>
+	{:else}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="lines" bind:this={list} {onscroll} role="region" tabindex="0" aria-label={t('log.title')}>
 			<ol>
 				{#each downloads.log as line (line.seq)}
 					<li class="line {line.level}" class:header={line.event === 'item_started'}>
 						{describeLog(line)}
 					</li>
 				{/each}
-				</ol>
-			</div>
-		{/if}
+			</ol>
+		</div>
 	{/if}
 </section>
 
 <style>
-	.log {
-		border-top: 1px solid var(--line);
-		padding-top: var(--space-3);
-	}
-
 	.head {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
-	}
-
-	h2 {
-		font-family: var(--font-ui);
-		font-size: var(--text-base);
-	}
-
-	.disclosure {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		padding: var(--space-1) 0;
-		border: 0;
-		background: none;
-		font-weight: 600;
-		cursor: pointer;
 	}
 
 	.tools {
@@ -105,7 +72,7 @@
 	}
 
 	.lines {
-		max-height: 22rem;
+		max-height: 65dvh;
 		overflow: auto;
 		margin-top: var(--space-3);
 		padding: var(--space-3);
