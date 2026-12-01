@@ -263,6 +263,11 @@ impl Job {
         Ok(())
     }
 
+    async fn wait_before_track(&self) -> Result<(), JobError> {
+        self.take_break().await?;
+        self.pass_gate().await
+    }
+
     /// Rests, if the long break is due, unless the item is cancelled first.
     async fn take_break(&self) -> Result<(), JobError> {
         let Some(duration) = self.reporter.break_due() else {
@@ -344,7 +349,6 @@ impl Job {
 
     /// A track by its id, `None` when Qobuz does not know it.
     async fn track_info(&self, track_id: u64) -> Result<Option<Track>, JobError> {
-        self.pass_gate().await?;
         self.wait(self.settings.rate_limit.between_tracks.pick())
             .await?;
         match self.env.client.track(track_id).await {

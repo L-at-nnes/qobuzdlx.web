@@ -1091,6 +1091,33 @@ async fn a_long_break_is_also_due_when_enough_tracks_were_written() {
 }
 
 #[tokio::test]
+async fn a_track_limit_stops_the_next_track_of_the_same_album() {
+    let rig = Rig::new().await;
+    rig.catalogue
+        .add_album("one", "One", "Artist", &KIND_OF_BLUE);
+    rig.settings
+        .update(|settings| {
+            settings.advanced.parallel_tracks = 1;
+            settings.rate_limit.break_after_tracks = 1;
+            settings.rate_limit.break_length = Delay::new(500, 500);
+        })
+        .unwrap();
+    let manager = rig.start();
+    let url = album_url("one");
+    manager.enqueue(&url, Display::default()).unwrap();
+
+    eventually("break inside the album", || {
+        waiting_for(&manager) == Some(WaitReason::Break)
+    })
+    .await;
+    let item = item_of(&manager, &url);
+    assert_eq!(item.status, ItemStatus::Running);
+    assert_eq!(item.downloaded, 1);
+    assert_eq!(finished(&manager, &url).await, ItemStatus::Completed);
+    assert_eq!(item_of(&manager, &url).downloaded, 3);
+}
+
+#[tokio::test]
 async fn a_long_break_is_taken_between_two_albums_of_the_same_artist() {
     let rig = Rig::new().await;
     rig.catalogue

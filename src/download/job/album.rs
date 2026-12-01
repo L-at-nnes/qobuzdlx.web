@@ -102,15 +102,39 @@ impl Job {
         {
             let job = &*self;
             let parallel = job.settings.advanced.parallel();
-            let mut waiting = tracks.iter().enumerate();
+            let mut waiting = tracks.iter().enumerate().peekable();
             let mut running = FuturesUnordered::new();
 
             loop {
-                // Kept full as long as there are tracks to start and nothing has stopped the item
-                while running.len() < parallel && !stop.is_cancelled() {
+                while let Some((_, track)) = waiting.peek() {
+                    if !job.excluded(track.id) {
+                        break;
+                    }
+                    waiting.next();
+                }
+                // Once a limit is reached, let active tracks finish before starting the wait.
+                if running.is_empty()
+                    && waiting.peek().is_some()
+                    && !stop.is_cancelled()
+                    && !skipped.load(Ordering::SeqCst)
+                    && let Err(error) = job.wait_before_track().await
+                {
+                    ended = Some(error);
+                    break;
+                }
+                let may_start = running.is_empty()
+                    || (!job.reporter.break_pending() && job.reporter.gate().is_none());
+                while may_start
+                    && running.len() < parallel
+                    && !stop.is_cancelled()
+                    && !skipped.load(Ordering::SeqCst)
+                {
                     let Some((index, listed)) = waiting.next() else {
                         break;
                     };
+                    if job.excluded(listed.id) {
+                        continue;
+                    }
                     running.push(job.one_track(
                         TrackSlot {
                             index,
@@ -226,10 +250,6 @@ impl Job {
             self.log(LogEvent::AlbumSkipped);
             return None;
         }
-        if self.excluded(listed.id) {
-            return None;
-        }
-
         let title = track_title(listed);
         let position = slot.index + 1;
         self.reporter.track_started(StepTrack {
@@ -307,6 +327,7 @@ impl Job {
 
     /// Downloads one track on its own, into the folder of its album.
     pub(super) async fn single_track(&mut self, track_id: u64) -> Result<(), JobError> {
+        self.wait_before_track().await?;
         let Some(track) = self.track_info(track_id).await? else {
             self.log(LogEvent::TrackNotFound);
             self.outcome

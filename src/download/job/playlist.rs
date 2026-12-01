@@ -41,6 +41,7 @@ impl Job {
             if self.excluded(listed.id) {
                 continue;
             }
+            self.wait_before_track().await?;
             let title = track_title(listed);
             self.step(
                 index,

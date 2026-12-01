@@ -170,6 +170,10 @@ impl Reporter for ItemReporter {
         });
     }
 
+    fn break_pending(&self) -> bool {
+        locked(&self.inner.quota).reached(&self.inner.settings.get().rate_limit)
+    }
+
     fn break_due(&self) -> Option<Duration> {
         self.inner.break_due()
     }

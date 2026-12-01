@@ -50,7 +50,12 @@ pub trait Reporter: Send + Sync {
     /// A track was written to its final place.
     fn track_saved(&self, _saved: TrackSaved) {}
 
-    /// How long to rest now, if a long break is due: between two albums of the same item.
+    /// Whether to stop opening new tracks and let the active transfers finish.
+    fn break_pending(&self) -> bool {
+        false
+    }
+
+    /// How long to rest now, if a long break is due.
     fn break_due(&self) -> Option<std::time::Duration> {
         None
     }
