@@ -5,7 +5,7 @@
 // below, and forwards everything else (the settings, the import) to the real server.
 //
 // The scene is read from the address of the page: /downloads?scene=break. It is one of queue
-// (the default), break, rate_limited, paused or empty. Nothing here talks to Qobuz.
+// (the default), short, break, rate_limited, paused or empty. Nothing here talks to Qobuz.
 
 async (page) => {
 	const ALBUMS = [

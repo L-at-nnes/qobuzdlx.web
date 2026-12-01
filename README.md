@@ -119,7 +119,7 @@ The variables of the application, which Compose fills in for you:
 
 Network binds require an interface password at startup. This includes existing Docker installations that ran without one. A native server on loopback can still set its first password from the interface. The public `/healthz` endpoint returns `{"status":"ok"}`. Behind a reverse proxy, forward the `Host` header (or `X-Forwarded-Host`) so that the check of cross-site requests recognises your address.
 
-Qobuz password sign-in uses a form POST. If the endpoint returns 404 or 405, it tries the older GET method, which puts the password in the upstream URL. Token sign-in uses a token from your own account. The app credentials are cached in `credentials.json` with owner-only access where the OS supports it.
+Qobuz password sign-in uses a form POST. If the endpoint returns 404 or 405, it tries the older GET method, which puts the password in the upstream URL. Token sign-in uses a token from your own account. The app credentials are cached in `credentials.json` with owner-only access where the OS supports it. If Qobuz explicitly rejects the app signature, sign out, sign in again and resume the queue. The next sign-in checks the app credentials again.
 
 ### From source
 
