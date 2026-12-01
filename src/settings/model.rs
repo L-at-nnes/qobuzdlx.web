@@ -347,7 +347,7 @@ impl Default for Advanced {
             download_goodies: true,
             playlist_positions: false,
             playlist_file: true,
-            parallel_tracks: 3,
+            parallel_tracks: 2,
             log_detail: LogDetail::Normal,
             duplicates: DuplicateMode::Skip,
         }
@@ -648,7 +648,7 @@ mod tests {
     #[test]
     fn tracks_at_once_are_held_to_their_range() {
         let mut advanced = Advanced::default();
-        assert_eq!(advanced.parallel(), 3);
+        assert_eq!(advanced.parallel(), 2);
 
         advanced.parallel_tracks = 0;
         assert_eq!(advanced.parallel(), 1);

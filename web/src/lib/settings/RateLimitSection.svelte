@@ -58,7 +58,7 @@
 	const profiles: Profile[] = [
 		{
 			id: 'light',
-			parallel: 3,
+			parallel: 2,
 			limits: {
 				between_tracks: { min_ms: 500, max_ms: 1500 },
 				between_albums: { min_ms: 3000, max_ms: 8000 },
