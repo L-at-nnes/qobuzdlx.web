@@ -126,6 +126,7 @@ pub(super) struct Inner {
     pub(super) shutdown: CancellationToken,
     worker_done: CancellationToken,
     usage_saved: CancellationToken,
+    queue_saved: CancellationToken,
     /// The item in progress, which "cancel" stops.
     pub(super) current: Mutex<Option<CancellationToken>>,
     /// "Skip": the album in progress is dropped.
@@ -218,6 +219,7 @@ impl Manager {
                 shutdown: CancellationToken::new(),
                 worker_done: CancellationToken::new(),
                 usage_saved: CancellationToken::new(),
+                queue_saved: CancellationToken::new(),
                 current: Mutex::new(None),
                 skip: Arc::new(AtomicBool::new(false)),
                 halted: Mutex::new(None),
@@ -266,10 +268,13 @@ impl Manager {
         self.inner.shutdown.cancel();
     }
 
-    /// Wait for the final usage save after stopping the download worker.
+    /// Wait for the queue and usage saves after stopping the download worker.
     pub async fn finish_shutdown(&self) {
         self.shutdown();
-        self.inner.usage_saved.cancelled().await;
+        tokio::join!(
+            self.inner.usage_saved.cancelled(),
+            self.inner.queue_saved.cancelled()
+        );
     }
 
     #[must_use]
@@ -673,6 +678,7 @@ fn purge_partial_files(directory: &std::path::Path, can_resume: bool) {
 /// Writes the queue to disk after it changed, at most twice a second, and a last time when the
 /// application stops.
 async fn keep_saved(inner: Arc<Inner>) {
+    let _done = inner.queue_saved.clone().drop_guard();
     loop {
         tokio::select! {
             () = inner.shutdown.cancelled() => break,
@@ -684,6 +690,7 @@ async fn keep_saved(inner: Arc<Inner>) {
         }
         save_off_the_async_threads(&inner).await;
     }
+    inner.worker_done.cancelled().await;
     save_off_the_async_threads(&inner).await;
 }
 
