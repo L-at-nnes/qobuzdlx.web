@@ -287,21 +287,31 @@ async fn a_quality_qobuz_does_not_have_gives_way_to_the_next_one_and_the_log_say
 }
 
 #[tokio::test]
-async fn a_file_the_cdn_does_not_have_gives_way_to_the_next_quality_too() {
+async fn a_missing_cdn_file_fails_without_lowering_quality() {
     let mut rig = Rig::new().await;
     rig.settings.download.quality = Quality::Flac24Max;
     serve_highest_apart(&rig);
     rig.server.on("/cdn/highest", |_| Reply::status(404));
 
-    let result = rig.download().await.unwrap();
+    assert!(matches!(rig.download().await, Err(TrackError::Transfer(_))));
+    assert!(!rig.expected_file().exists());
+    assert_eq!(rig.server.count("/cdn/highest"), 1);
+    assert_eq!(formats_asked(&rig), ["27"]);
+}
 
-    assert!(result.path.exists());
-    assert_eq!(rig.server.count("/cdn/highest"), 1, "not asked again");
-    assert_eq!(formats_asked(&rig), ["27", "7"]);
-    assert!(
-        rig.recorder
-            .has(|event| matches!(event, LogEvent::QualityLowered { .. }))
-    );
+#[tokio::test]
+async fn an_api_error_does_not_replace_the_requested_quality() {
+    for status in [400, 403, 500] {
+        let mut rig = Rig::new().await;
+        rig.settings.download.quality = Quality::Flac24Max;
+        rig.server.on("/api/track/getFileUrl", move |_| {
+            Reply::error(status, "failure")
+        });
+
+        assert!(matches!(rig.download().await, Err(TrackError::Api(_))));
+        assert!(!rig.expected_file().exists());
+        assert!(formats_asked(&rig).iter().all(|format| format == "27"));
+    }
 }
 
 #[tokio::test]

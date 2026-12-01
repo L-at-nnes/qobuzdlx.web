@@ -2,6 +2,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use reqwest::StatusCode;
 use tokio_util::sync::CancellationToken;
 
 use super::chain::{describe_stream, fallback_chain, quality_label};
@@ -127,8 +128,9 @@ impl TrackError {
     fn is_final(&self) -> bool {
         match self {
             Self::Cancelled | Self::PreviewOnly | Self::SubscriptionLapsed => true,
-            Self::Api(error) => {
-                error.is_session_gone() || error.is_rate_limited() || error.is_blocked()
+            Self::Api(error) => error.status() != Some(StatusCode::NOT_FOUND),
+            Self::Transfer(TransferError::Status(status)) => {
+                matches!(*status, StatusCode::NOT_FOUND | StatusCode::GONE)
             }
             _ => self.is_storage_full(),
         }
@@ -147,18 +149,9 @@ impl TrackError {
         }
     }
 
-    /// Whether the error says that this quality is not there to be had, as opposed to one that is
-    /// there and could not be fetched this time: Qobuz answered that the request will not work, or
-    /// the CDN that it has no such file. Only then is a lower quality worth taking: a file fetched
-    /// lower because the network hiccuped would be kept for ever in place of the one asked for.
+    /// Only an API 404 says the requested quality may be absent.
     fn means_no_such_quality(&self) -> bool {
-        match self {
-            Self::Api(api) => !api.is_transient(),
-            Self::Transfer(TransferError::Status(status)) => {
-                status.is_client_error() && !matches!(status.as_u16(), 408 | 429)
-            }
-            _ => false,
-        }
+        matches!(self, Self::Api(api) if api.status() == Some(StatusCode::NOT_FOUND))
     }
 
     /// Whether the disk cannot take any more: it is full, over its quota or read-only. Every other
