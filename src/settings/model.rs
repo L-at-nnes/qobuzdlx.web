@@ -612,15 +612,15 @@ impl RateLimit {
 impl Default for RateLimit {
     fn default() -> Self {
         Self {
-            between_tracks: Delay::new(500, 1500),
-            between_albums: Delay::new(3000, 8000),
-            break_after_tracks: 150,
-            break_after_albums: 10,
-            break_after_megabytes: 3000,
-            break_length: Delay::new(120_000, 300_000),
-            cooldown_ms: 60_000,
-            max_speed_mb: 10,
-            daily_limit_gb: 50,
+            between_tracks: Delay::new(2000, 6000),
+            between_albums: Delay::new(20_000, 60_000),
+            break_after_tracks: 40,
+            break_after_albums: 4,
+            break_after_megabytes: 1500,
+            break_length: Delay::new(300_000, 600_000),
+            cooldown_ms: 300_000,
+            max_speed_mb: 4,
+            daily_limit_gb: 25,
             tracks_per_hour: 60,
             ultra_patient: false,
             quiet_hours: QuietHours::OFF,
@@ -658,9 +658,9 @@ mod tests {
 
     #[test]
     fn the_speed_is_limited_by_default_and_the_limit_is_in_megabytes() {
-        assert_eq!(RateLimit::default().max_speed(), 10_000_000);
+        assert_eq!(RateLimit::default().max_speed(), 4_000_000);
         assert_eq!(RateLimit::off().max_speed(), 0);
-        assert_eq!(RateLimit::default().daily_limit(), 50_000_000_000);
+        assert_eq!(RateLimit::default().daily_limit(), 25_000_000_000);
         assert_eq!(RateLimit::off().daily_limit(), 0);
         assert!(
             !RateLimit {
@@ -773,8 +773,10 @@ mod tests {
         // What the file said is kept, what it did not hold is the default
         assert_eq!(settings.rate_limit.cooldown_ms, 90_000);
         assert_eq!(settings.rate_limit.break_after_albums, 4);
-        assert_eq!(settings.rate_limit.max_speed_mb, 10);
-        assert_eq!(settings.rate_limit.daily_limit_gb, 50);
+        assert_eq!(settings.rate_limit.max_speed_mb, 4);
+        assert_eq!(settings.rate_limit.daily_limit_gb, 25);
+        assert_eq!(settings.rate_limit.tracks_per_hour, 60);
+        assert!(!settings.rate_limit.ultra_patient);
         assert!(!settings.rate_limit.quiet_hours.enabled);
     }
 
@@ -782,9 +784,9 @@ mod tests {
     fn a_network_outage_is_waited_for_less_than_a_cooldown_and_is_capped() {
         let limits = RateLimit::default();
 
-        // A sixth of the 60 s cooldown, doubled each time, ten minutes at most
-        assert_eq!(limits.outage_wait(1), Duration::from_secs(10));
-        assert_eq!(limits.outage_wait(2), Duration::from_secs(20));
+        // A sixth of the 300 s cooldown, doubled each time, ten minutes at most
+        assert_eq!(limits.outage_wait(1), Duration::from_secs(50));
+        assert_eq!(limits.outage_wait(2), Duration::from_secs(100));
         assert_eq!(limits.outage_wait(3), Duration::from_secs(40));
         assert_eq!(limits.outage_wait(7), RateLimit::OUTAGE_MAX);
         assert_eq!(limits.outage_wait(1000), RateLimit::OUTAGE_MAX);

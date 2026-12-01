@@ -60,42 +60,42 @@
 			id: 'light',
 			parallel: 2,
 			limits: {
-				between_tracks: { min_ms: 500, max_ms: 1500 },
-				between_albums: { min_ms: 3000, max_ms: 8000 },
-				break_after_tracks: 150,
-				break_after_albums: 10,
-				break_after_megabytes: 3000,
-				break_length: { min_ms: 120_000, max_ms: 300_000 },
+				between_tracks: { min_ms: 2000, max_ms: 6000 },
+				between_albums: { min_ms: 20_000, max_ms: 60_000 },
+				break_after_tracks: 40,
+				break_after_albums: 4,
+				break_after_megabytes: 1500,
+				break_length: { min_ms: 300_000, max_ms: 600_000 },
 				tracks_per_hour: 60,
 				ultra_patient: false,
-				cooldown_ms: 60_000
+				cooldown_ms: 300_000
 			}
 		},
 		{
 			id: 'careful',
 			parallel: 2,
 			limits: {
-				between_tracks: { min_ms: 1000, max_ms: 4000 },
-				between_albums: { min_ms: 8000, max_ms: 20_000 },
-				break_after_tracks: 100,
-				break_after_albums: 6,
-				break_after_megabytes: 2000,
-				break_length: { min_ms: 180_000, max_ms: 480_000 },
+				between_tracks: { min_ms: 3000, max_ms: 7000 },
+				between_albums: { min_ms: 30_000, max_ms: 75_000 },
+				break_after_tracks: 32,
+				break_after_albums: 3,
+				break_after_megabytes: 1250,
+				break_length: { min_ms: 420_000, max_ms: 720_000 },
 				tracks_per_hour: 50,
 				ultra_patient: false,
-				cooldown_ms: 120_000
+				cooldown_ms: 300_000
 			}
 		},
 		{
 			id: 'patient',
 			parallel: 1,
 			limits: {
-				between_tracks: { min_ms: 2000, max_ms: 6000 },
-				between_albums: { min_ms: 20_000, max_ms: 60_000 },
-				break_after_tracks: 60,
-				break_after_albums: 4,
+				between_tracks: { min_ms: 4000, max_ms: 8000 },
+				between_albums: { min_ms: 40_000, max_ms: 90_000 },
+				break_after_tracks: 25,
+				break_after_albums: 2,
 				break_after_megabytes: 1000,
-				break_length: { min_ms: 300_000, max_ms: 900_000 },
+				break_length: { min_ms: 600_000, max_ms: 900_000 },
 				tracks_per_hour: 40,
 				ultra_patient: false,
 				cooldown_ms: 300_000
