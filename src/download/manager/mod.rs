@@ -124,6 +124,8 @@ pub(super) struct Inner {
     events: broadcast::Sender<Event>,
     pub(super) wake: Notify,
     pub(super) shutdown: CancellationToken,
+    worker_done: CancellationToken,
+    usage_saved: CancellationToken,
     /// The item in progress, which "cancel" stops.
     pub(super) current: Mutex<Option<CancellationToken>>,
     /// "Skip": the album in progress is dropped.
@@ -214,6 +216,8 @@ impl Manager {
                 events,
                 wake: Notify::new(),
                 shutdown: CancellationToken::new(),
+                worker_done: CancellationToken::new(),
+                usage_saved: CancellationToken::new(),
                 current: Mutex::new(None),
                 skip: Arc::new(AtomicBool::new(false)),
                 halted: Mutex::new(None),
@@ -246,7 +250,12 @@ impl Manager {
             manager.inner.announce_halt(Halt::Paused);
         }
 
-        tokio::spawn(worker::run(Arc::clone(&manager.inner)));
+        let worker = Arc::clone(&manager.inner);
+        tokio::spawn(async move {
+            let _done = worker.worker_done.clone().drop_guard();
+            worker::run(worker).await;
+        });
+        tokio::spawn(keep_usage_saved(Arc::clone(&manager.inner)));
         tokio::spawn(keep_saved(Arc::clone(&manager.inner)));
         tokio::spawn(watch_session(Arc::clone(&manager.inner)));
         manager
@@ -255,6 +264,12 @@ impl Manager {
     /// Stops the worker. What was running is put back to waiting, for the next start.
     pub fn shutdown(&self) {
         self.inner.shutdown.cancel();
+    }
+
+    /// Wait for the final usage save after stopping the download worker.
+    pub async fn finish_shutdown(&self) {
+        self.shutdown();
+        self.inner.usage_saved.cancelled().await;
     }
 
     #[must_use]
@@ -676,6 +691,35 @@ async fn save_off_the_async_threads(inner: &Arc<Inner>) {
     let saver = Arc::clone(inner);
     if let Err(error) = tokio::task::spawn_blocking(move || saver.save_queue()).await {
         tracing::warn!(%error, "the download queue could not be saved");
+    }
+}
+
+/// A single usage writer batches disk updates and waits for the last track at shutdown.
+async fn keep_usage_saved(inner: Arc<Inner>) {
+    let _done = inner.usage_saved.clone().drop_guard();
+    let period = Duration::from_secs(30);
+    loop {
+        let final_save = tokio::select! {
+            () = inner.worker_done.cancelled() => true,
+            () = tokio::time::sleep(period) => false,
+        };
+        let snapshot = locked(&inner.budget).snapshot();
+        if let Some(snapshot) = snapshot {
+            match tokio::task::spawn_blocking(move || snapshot.save()).await {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => {
+                    tracing::warn!(%error, "the download usage could not be saved");
+                    locked(&inner.budget).retry_save();
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "the usage saver stopped unexpectedly");
+                    locked(&inner.budget).retry_save();
+                }
+            }
+        }
+        if final_save {
+            return;
+        }
     }
 }
 

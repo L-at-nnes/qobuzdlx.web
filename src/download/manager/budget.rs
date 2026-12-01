@@ -29,13 +29,29 @@ struct Entry {
 pub(super) struct Budget {
     file: JsonFile,
     entries: VecDeque<Entry>,
+    dirty: bool,
+}
+
+pub(super) struct UsageSnapshot {
+    file: JsonFile,
+    entries: VecDeque<Entry>,
+}
+
+impl UsageSnapshot {
+    pub(super) fn save(self) -> std::io::Result<()> {
+        self.file.save_compact(&self.entries)
+    }
 }
 
 impl Budget {
     pub(super) fn load(config_dir: &Path) -> Self {
         let file = JsonFile::new(config_dir.join("usage.json"), Access::Normal);
         let entries = file.load::<VecDeque<Entry>>().unwrap_or_default();
-        Self { file, entries }
+        Self {
+            file,
+            entries,
+            dirty: false,
+        }
     }
 
     /// A file of `bytes` was written at `now`.
@@ -53,9 +69,19 @@ impl Budget {
                 tracks: 1,
             }),
         }
-        if let Err(error) = self.file.save_compact(&self.entries) {
-            tracing::warn!(%error, "the daily usage could not be saved");
-        }
+        self.dirty = true;
+    }
+
+    /// Take the small snapshot under the lock, leaving the disk write to the caller.
+    pub(super) fn snapshot(&mut self) -> Option<UsageSnapshot> {
+        std::mem::take(&mut self.dirty).then(|| UsageSnapshot {
+            file: self.file.clone(),
+            entries: self.entries.clone(),
+        })
+    }
+
+    pub(super) fn retry_save(&mut self) {
+        self.dirty = true;
     }
 
     /// What was written in the 24 hours before `now`.
@@ -225,11 +251,16 @@ mod tests {
     #[test]
     fn what_was_written_survives_a_restart() {
         let directory = TempDir::new().unwrap();
-        Budget::load(directory.path()).record(1_000, 7 * GB);
+        let mut budget = Budget::load(directory.path());
+        for second in 1000..1100 {
+            budget.record(second, GB);
+        }
+        assert_eq!(Budget::load(directory.path()).used(2_000), 0);
+        assert_eq!(budget.used(2_000), 100 * GB);
 
-        let restarted = Budget::load(directory.path());
-
-        assert_eq!(restarted.used(2_000), 7 * GB);
+        budget.snapshot().unwrap().save().unwrap();
+        assert!(budget.snapshot().is_none());
+        assert_eq!(Budget::load(directory.path()).used(2_000), 100 * GB);
     }
 
     #[test]

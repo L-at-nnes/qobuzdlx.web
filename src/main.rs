@@ -117,7 +117,7 @@ async fn run() -> anyhow::Result<()> {
         .await?;
 
     tracing::info!("stopping");
-    state.downloads.shutdown();
+    state.downloads.finish_shutdown().await;
     Ok(())
 }
 
