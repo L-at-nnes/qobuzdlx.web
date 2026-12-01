@@ -8,6 +8,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
@@ -40,7 +41,7 @@ pub enum JobError {
     Api(qobuz::Error),
     /// Qobuz keeps answering "too many requests": the item waits and is tried again after a pause.
     #[error("Qobuz asked to slow down")]
-    RateLimited,
+    RateLimited(Option<Duration>),
     /// What stands in front of Qobuz refuses the requests of this network (a VPN, a hosted server).
     /// Waiting does not change it: the queue stops until the network does.
     #[error("{0}")]
@@ -76,7 +77,7 @@ impl From<qobuz::Error> for JobError {
         if error.is_session_gone() {
             Self::SessionExpired
         } else if error.is_rate_limited() {
-            Self::RateLimited
+            Self::RateLimited(error.retry_after())
         } else if error.is_blocked() {
             Self::Blocked(error.to_string())
         } else if error.is_unreachable() {
@@ -93,7 +94,7 @@ impl From<TrackError> for JobError {
             TrackError::Cancelled => Self::Cancelled,
             TrackError::SubscriptionLapsed => Self::SubscriptionLapsed,
             TrackError::Api(api) if api.is_session_gone() => Self::SessionExpired,
-            TrackError::Api(api) if api.is_rate_limited() => Self::RateLimited,
+            TrackError::Api(api) if api.is_rate_limited() => Self::RateLimited(api.retry_after()),
             TrackError::Api(api) if api.is_blocked() => Self::Blocked(api.to_string()),
             TrackError::Api(api) if api.is_unreachable() => Self::Unreachable(api.to_string()),
             full if full.is_storage_full() => Self::StorageFull(full.to_string()),

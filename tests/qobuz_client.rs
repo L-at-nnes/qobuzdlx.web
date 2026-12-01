@@ -134,6 +134,23 @@ async fn a_persistent_rate_limit_gives_up_after_three_attempts_with_the_429() {
 }
 
 #[tokio::test]
+async fn a_long_retry_after_is_returned_without_retrying_early() {
+    let (server, client) = signed_in().await;
+    server.on("/api/track/get", |_| {
+        Reply::status(429).with_header("retry-after", "3600")
+    });
+
+    let error = client.track(7).await.unwrap_err();
+
+    assert!(error.is_rate_limited());
+    assert_eq!(
+        error.retry_after(),
+        Some(std::time::Duration::from_secs(3600))
+    );
+    assert_eq!(server.count("/api/track/get"), 1);
+}
+
+#[tokio::test]
 async fn an_answer_that_will_not_change_is_not_retried() {
     let (server, client) = signed_in().await;
 

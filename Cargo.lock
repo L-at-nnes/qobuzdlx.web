@@ -1231,6 +1231,7 @@ dependencies = [
  "futures-util",
  "hmac",
  "html-escape",
+ "httpdate",
  "lofty",
  "md-5 0.11.0",
  "mime_guess",

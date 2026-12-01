@@ -26,8 +26,6 @@ enum Pace {
     /// The item ended. Whether it wrote a file tells how much Qobuz was asked: an item that found
     /// everything in place cost one request.
     Spaced { wrote: bool },
-    /// Qobuz asked to slow down.
-    Cooldown,
     /// Qobuz could not be reached, for the reason given.
     Unreachable { reason: String },
 }
@@ -153,7 +151,6 @@ impl Inner {
         }
 
         let interrupted = self.interrupt.swap(false, Ordering::SeqCst);
-        let mut cooldown = false;
         let mut unreachable = None;
         // `None`: the item did not end, it waits again
         let ended = match result {
@@ -164,9 +161,12 @@ impl Inner {
                 return Pace::None;
             }
             // Qobuz said enough: the item keeps its place and is tried again after a pause
-            Err(JobError::RateLimited) => {
-                self.strikes.fetch_add(1, Ordering::SeqCst);
-                cooldown = true;
+            Err(JobError::RateLimited(advised)) => {
+                let strikes = self.strikes.fetch_add(1, Ordering::SeqCst) + 1;
+                let cooldown = self.settings.get().rate_limit.cooldown(strikes);
+                let at = tokio::time::Instant::now();
+                *locked(&self.rate_limit_until) =
+                    at.checked_add(cooldown.max(advised.unwrap_or_default()));
                 None
             }
             // The network is down or a gateway fails: the item keeps its place, and so do
@@ -241,9 +241,7 @@ impl Inner {
             self.strikes.store(0, Ordering::SeqCst);
             self.outages.store(0, Ordering::SeqCst);
         }
-        let pace = if cooldown {
-            Pace::Cooldown
-        } else if let Some(reason) = unreachable {
+        let pace = if let Some(reason) = unreachable {
             Pace::Unreachable { reason }
         } else if finished.is_some() {
             Pace::Spaced {
@@ -293,11 +291,6 @@ impl Inner {
         let limits = self.settings.get().rate_limit;
         let (reason, duration, unreachable) = match pace {
             Pace::None => return,
-            Pace::Cooldown => (
-                WaitReason::RateLimited,
-                limits.cooldown(self.strikes.load(Ordering::SeqCst)),
-                None,
-            ),
             Pace::Unreachable { reason } => (
                 WaitReason::Unreachable,
                 limits.outage_wait(self.outages.load(Ordering::SeqCst)),
@@ -378,6 +371,15 @@ impl Inner {
     pub(super) fn gate(&self) -> Option<Gate> {
         let limits = self.settings.get().rate_limit;
         let now = now();
+        if let Some(until) = *locked(&self.rate_limit_until) {
+            let wait = until.saturating_duration_since(tokio::time::Instant::now());
+            if !wait.is_zero() {
+                return Some(Gate {
+                    reason: WaitReason::RateLimited,
+                    wait,
+                });
+            }
+        }
         // The quiet hours first: they end at a known time, whatever was written today
         if let Some(wait) = limits.quiet_hours.remaining(now) {
             return Some(Gate {
@@ -432,10 +434,8 @@ impl Inner {
                 WaitReason::HourlyLimit => LogEvent::HourlyLimitReached { seconds },
                 WaitReason::UltraPatient => LogEvent::UltraPatientWait { seconds },
                 WaitReason::QuietHours => LogEvent::QuietHoursStarted { seconds },
-                WaitReason::BetweenAlbums
-                | WaitReason::Break
-                | WaitReason::RateLimited
-                | WaitReason::Unreachable => return,
+                WaitReason::BetweenAlbums | WaitReason::Break | WaitReason::Unreachable => return,
+                WaitReason::RateLimited => LogEvent::RateLimited { seconds },
             });
         }
         self.set_wait(Some(Wait {

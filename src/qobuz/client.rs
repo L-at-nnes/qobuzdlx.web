@@ -247,6 +247,7 @@ impl Client {
 
     pub(super) async fn successful_body(what: &str, response: Response) -> Result<String> {
         let status = response.status();
+        let advised = retry_after(&response);
         let body = response.text().await?;
 
         if status.is_success() {
@@ -256,7 +257,8 @@ impl Client {
         // What the user is told goes to the log as it is. The body is for whoever looks for more
         // (`RUST_LOG=qobuzdlx=debug`), and cut short: it can be a whole page of an edge server, written
         // once per request it refuses, or echo something that was sent
-        let error = Error::from_response(status, &body);
+        let mut error = Error::from_response(status, &body);
+        error.set_retry_after(advised);
         tracing::warn!(call = what, status = status.as_u16(), %error, "Qobuz answered with an error");
         tracing::debug!(call = what, body = %excerpt(&body), "what Qobuz answered");
         Err(error)
@@ -277,7 +279,9 @@ impl Client {
                 return Ok(response);
             }
 
-            let delay = retry_delay(&response, attempt, policy);
+            let Some(delay) = retry_delay(&response, attempt, policy) else {
+                return Ok(response);
+            };
             tracing::warn!(
                 status = response.status().as_u16(),
                 delay_ms = u64::try_from(delay.as_millis()).unwrap_or(u64::MAX),
@@ -343,18 +347,30 @@ fn excerpt(body: &str) -> String {
 
 /// `Retry-After` in seconds when Qobuz gives one, otherwise 1 s, 2 s, 4 s... Never more than the
 /// policy's maximum.
-fn retry_delay(response: &Response, attempt: u32, policy: RetryPolicy) -> Duration {
-    let advised = response
-        .headers()
-        .get(RETRY_AFTER)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.trim().parse::<u64>().ok())
-        .map(Duration::from_secs);
+fn retry_after(response: &Response) -> Option<Duration> {
+    let value = response.headers().get(RETRY_AFTER)?.to_str().ok()?.trim();
+    if let Ok(seconds) = value.parse::<u32>() {
+        return Some(Duration::from_secs(u64::from(seconds)));
+    }
+    let date = httpdate::parse_http_date(value).ok()?;
+    Some(
+        date.duration_since(std::time::SystemTime::now())
+            .unwrap_or_default(),
+    )
+}
+
+fn retry_delay(response: &Response, attempt: u32, policy: RetryPolicy) -> Option<Duration> {
+    if let Some(advised) = retry_after(response) {
+        return (advised <= policy.max_delay).then_some(advised);
+    }
 
     let exponent = attempt.saturating_sub(1).min(16);
-    advised
-        .unwrap_or_else(|| policy.base_delay.saturating_mul(1 << exponent))
-        .min(policy.max_delay)
+    Some(
+        policy
+            .base_delay
+            .saturating_mul(1 << exponent)
+            .min(policy.max_delay),
+    )
 }
 
 #[cfg(test)]

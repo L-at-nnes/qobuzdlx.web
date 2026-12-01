@@ -144,6 +144,7 @@ pub(super) struct Inner {
     /// What was fetched since the last long break.
     quota: Mutex<quota::Quota>,
     pace: Mutex<pace::Pacer>,
+    rate_limit_until: Mutex<Option<tokio::time::Instant>>,
     /// What was written in the last 24 hours, which the daily limit is measured against.
     budget: Mutex<budget::Budget>,
     /// The interface was told the session expired, and has not been given a new one since.
@@ -223,6 +224,7 @@ impl Manager {
                 outages: AtomicU32::new(0),
                 quota: Mutex::default(),
                 pace: Mutex::default(),
+                rate_limit_until: Mutex::default(),
                 budget: Mutex::new(budget::Budget::load(&config.config_dir)),
                 expiry_announced: AtomicBool::new(false),
             }),

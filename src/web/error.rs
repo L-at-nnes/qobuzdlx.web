@@ -167,6 +167,7 @@ mod tests {
     #[tokio::test]
     async fn a_refused_qobuz_token_asks_for_a_new_sign_in() {
         let refused = qobuz::Error::Api {
+            retry_after: None,
             status: reqwest::StatusCode::UNAUTHORIZED,
             message: "Qobuz API error 401: expired".into(),
         };
@@ -180,6 +181,7 @@ mod tests {
     #[tokio::test]
     async fn a_qobuz_outage_is_a_bad_gateway_not_a_server_fault() {
         let down = qobuz::Error::Api {
+            retry_after: None,
             status: reqwest::StatusCode::SERVICE_UNAVAILABLE,
             message: "Qobuz API error 503".into(),
         };
@@ -193,6 +195,7 @@ mod tests {
     #[tokio::test]
     async fn a_missing_thing_at_qobuz_is_not_found() {
         let missing = qobuz::Error::Api {
+            retry_after: None,
             status: reqwest::StatusCode::NOT_FOUND,
             message: "Qobuz API error 404: No result".into(),
         };

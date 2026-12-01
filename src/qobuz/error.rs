@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use reqwest::StatusCode;
 
 /// Longest part of an error message Qobuz wrote that is shown to the user.
@@ -11,7 +13,11 @@ pub enum Error {
     /// `message`. The raw body is only ever written to the logs, because it can be an HTML page from
     /// a proxy or contain credentials echoed back.
     #[error("{message}")]
-    Api { status: StatusCode, message: String },
+    Api {
+        status: StatusCode,
+        message: String,
+        retry_after: Option<Duration>,
+    },
 
     /// What stands in front of the API refused the request before Qobuz saw it: a 403 whose body is
     /// not a Qobuz error. This is what an address Qobuz does not serve (a VPN, a datacenter) gets,
@@ -57,6 +63,21 @@ impl Error {
         Self::Api {
             status,
             message: describe(status, body),
+            retry_after: None,
+        }
+    }
+
+    pub(super) fn set_retry_after(&mut self, advised: Option<Duration>) {
+        if let Self::Api { retry_after, .. } = self {
+            *retry_after = advised;
+        }
+    }
+
+    #[must_use]
+    pub fn retry_after(&self) -> Option<Duration> {
+        match self {
+            Self::Api { retry_after, .. } => *retry_after,
+            _ => None,
         }
     }
 
