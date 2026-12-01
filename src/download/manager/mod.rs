@@ -165,6 +165,15 @@ pub(super) fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Manager {
+    /// Bytes written, the configured limit, and when the next usage bucket expires.
+    #[must_use]
+    pub fn daily_usage(&self) -> (u64, u64, Option<u64>) {
+        let limit = self.inner.settings.get().rate_limit.daily_limit();
+        let budget = locked(&self.inner.budget);
+        let at = now();
+        (budget.used(at), limit, budget.next_reset(at))
+    }
+
     /// Restores the queue, cleans up after a killed process and starts the worker. Must be called
     /// within a Tokio runtime.
     #[must_use]

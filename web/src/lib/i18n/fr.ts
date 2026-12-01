@@ -470,6 +470,10 @@ export const fr: Record<Key, Message> = {
 	'settings.rate.speed.label': 'Vitesse maximale, en Mo/s',
 	'settings.rate.speed.hint':
 		"Ce que reçoivent ensemble toutes les pistes téléchargées en même temps, un mégaoctet valant un million d'octets. 0 veut dire sans limite. Une vitesse plus basse évite aussi qu'une connexion rapide ne vide un serveur par rafales.",
+	'settings.rate.daily.usage': '{used} Go utilis?s sur {limit} Go ces derni?res 24 heures.',
+	'settings.rate.daily.usageUnlimited': '{used} Go utilis?s ces derni?res 24 heures.',
+	'settings.rate.daily.reset': 'Le quota commence ? se lib?rer le {time}.',
+	'settings.rate.daily.usageError': 'Le compteur est temporairement indisponible.',
 	'settings.rate.daily.label': 'Maximum écrit en 24 heures, en Go',
 	'settings.rate.daily.hint':
 		"En gigaoctets, un gigaoctet valant un milliard d'octets. Quand les téléchargements des dernières 24 heures l'atteignent, la file attend qu'assez de ce temps soit passé, puis repart toute seule. 0 veut dire sans limite.",

@@ -457,6 +457,10 @@ export const en = {
 	'settings.rate.speed.label': 'Highest speed, in MB/s',
 	'settings.rate.speed.hint':
 		'What all the tracks downloading at once receive together, a megabyte being a million bytes. 0 means no limit. A lower speed also keeps a fast connection from emptying a server in bursts.',
+	'settings.rate.daily.usage': '{used} of {limit} GB used in the last 24 hours.',
+	'settings.rate.daily.usageUnlimited': '{used} GB used in the last 24 hours.',
+	'settings.rate.daily.reset': 'Quota starts freeing up at {time}.',
+	'settings.rate.daily.usageError': 'Usage is temporarily unavailable.',
 	'settings.rate.daily.label': 'Most written in 24 hours, in GB',
 	'settings.rate.daily.hint':
 		'In gigabytes, a gigabyte being a billion bytes. When the downloads of the last 24 hours reach it, the queue waits until enough of that time has gone by, then goes on by itself. 0 means no limit.',

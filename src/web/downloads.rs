@@ -33,6 +33,7 @@ pub fn routes() -> Router<AppState> {
             post(import).layer(DefaultBodyLimit::max(IMPORT_LIMIT)),
         )
         .route("/downloads/events", get(events))
+        .route("/downloads/usage", get(daily_usage))
         .route("/downloads/states", post(states))
         .route("/downloads/cancel", post(cancel))
         .route("/downloads/skip", post(skip))
@@ -68,6 +69,22 @@ impl WindowQuery {
 
 async fn snapshot(State(state): State<AppState>, Query(query): Query<WindowQuery>) -> Response {
     Json(SnapshotView::from(&state.downloads.view(query.window()))).into_response()
+}
+
+#[derive(Serialize)]
+struct DailyUsage {
+    used_bytes: u64,
+    limit_bytes: u64,
+    next_reset_at: Option<u64>,
+}
+
+async fn daily_usage(State(state): State<AppState>) -> Json<DailyUsage> {
+    let (used_bytes, limit_bytes, next_reset_at) = state.downloads.daily_usage();
+    Json(DailyUsage {
+        used_bytes,
+        limit_bytes,
+        next_reset_at,
+    })
 }
 
 #[derive(Deserialize)]

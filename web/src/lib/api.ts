@@ -3,6 +3,7 @@ import type {
 	Account,
 	AlbumItem,
 	ArtistItem,
+	DailyUsage,
 	Enqueued,
 	LogLine,
 	PlaylistItem,
@@ -145,6 +146,7 @@ export const api = {
 
 	// ─── Settings ───
 	settings: () => get<Settings>('/api/settings'),
+	dailyUsage: () => get<DailyUsage>('/api/downloads/usage'),
 	saveSettings: (settings: Settings) => put<Settings>('/api/settings', settings),
 	previewTemplates: (settings: Settings) =>
 		post<TemplatePreview>('/api/settings/preview', settings),

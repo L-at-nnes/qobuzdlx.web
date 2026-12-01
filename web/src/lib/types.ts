@@ -84,6 +84,12 @@ export type SearchKind = 'albums' | 'tracks' | 'artists' | 'playlists';
 
 export type ItemStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 
+export interface DailyUsage {
+	used_bytes: number;
+	limit_bytes: number;
+	next_reset_at: number | null;
+}
+
 export interface FailedTrack {
 	track_id: number;
 	title: string;

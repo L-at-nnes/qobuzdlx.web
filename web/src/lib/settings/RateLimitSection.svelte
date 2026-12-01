@@ -1,13 +1,49 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { api } from '#lib/api.ts';
+	import { formatJournalDate } from '#lib/format.ts';
 	import BreakCondition from '#lib/components/BreakCondition.svelte';
 	import DelayField from '#lib/components/DelayField.svelte';
 	import Switch from '#lib/components/Switch.svelte';
 	import TextField from '#lib/components/TextField.svelte';
-	import { t } from '#lib/i18n/index.svelte.ts';
-	import type { RateLimit, Settings } from '#lib/types.ts';
+	import { formatNumber, t } from '#lib/i18n/index.svelte.ts';
+	import type { DailyUsage, RateLimit, Settings } from '#lib/types.ts';
 	import Section from './Section.svelte';
 
 	let { draft = $bindable() }: { draft: Settings } = $props();
+
+	let usage = $state<DailyUsage>();
+	let usageUnavailable = $state(false);
+
+	onMount(() => {
+		let mounted = true;
+		let pending = false;
+		async function refresh() {
+			if (pending || document.hidden) return;
+			pending = true;
+			try {
+				const latest = await api.dailyUsage();
+				if (mounted) {
+					usage = latest;
+					usageUnavailable = false;
+				}
+			} catch {
+				if (mounted) usageUnavailable = true;
+			} finally {
+				pending = false;
+			}
+		}
+		void refresh();
+		const timer = setInterval(refresh, 15_000);
+		document.addEventListener('visibilitychange', refresh);
+		return () => {
+			mounted = false;
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', refresh);
+		};
+	});
+
+	const gigabytes = (bytes: number) => formatNumber(bytes / 1e9, { maximumFractionDigits: 3 });
 
 	/** What a starting point sets: the waits and the breaks. The speed, daily and quiet-hours limits are not part of it. */
 	type ProfileLimits = Omit<RateLimit, 'max_speed_mb' | 'daily_limit_gb' | 'quiet_hours'>;
@@ -315,6 +351,18 @@
 			step="1"
 			bind:value={daily.value}
 		/>
+		{#if usage && !usageUnavailable}
+			<p class="muted hint figures">
+				{usage.limit_bytes > 0
+					? t('settings.rate.daily.usage', { used: gigabytes(usage.used_bytes), limit: gigabytes(usage.limit_bytes) })
+					: t('settings.rate.daily.usageUnlimited', { used: gigabytes(usage.used_bytes) })}
+				{#if usage.next_reset_at !== null}
+					{t('settings.rate.daily.reset', { time: formatJournalDate(usage.next_reset_at) })}
+				{/if}
+			</p>
+		{:else if usageUnavailable}
+			<p class="muted hint">{t('settings.rate.daily.usageError')}</p>
+		{/if}
 	</div>
 
 	<div class="group">

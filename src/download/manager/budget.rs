@@ -42,6 +42,7 @@ impl Budget {
         match self.entries.back_mut() {
             Some(last) if last.at / GRAIN == now / GRAIN => {
                 last.bytes = last.bytes.saturating_add(bytes);
+                last.at = now;
             }
             _ => self.entries.push_back(Entry { at: now, bytes }),
         }
@@ -56,6 +57,13 @@ impl Budget {
             .iter()
             .filter(|entry| entry.at + WINDOW > now)
             .fold(0, |total, entry| total.saturating_add(entry.bytes))
+    }
+
+    pub(super) fn next_reset(&self, now: u64) -> Option<u64> {
+        self.entries
+            .iter()
+            .map(|entry| entry.at.saturating_add(WINDOW))
+            .find(|until| *until > now)
     }
 
     /// How long until what was written in the last 24 hours comes under `limit`, `None` when it is
