@@ -21,7 +21,7 @@ use super::artwork::Covers;
 use super::item::{Display, QueueItem, now};
 use super::lapse::Refusals;
 use super::log::{Log, LogEvent, LogLine};
-use super::progress::{Halt, Progress};
+use super::progress::{Halt, Progress, ScheduledBreak};
 use super::queue::{Counts, Enqueued, EnqueuedCounts, Queue, Sample, UrlState, Window, Work};
 use super::store::QueueStore;
 use super::track::{Environment, TEMP_PREFIX, Tuning, partial_dir};
@@ -618,14 +618,16 @@ impl Inner {
     }
 
     /// How long to rest if a condition of the long break is reached, which starts the count again.
-    pub(super) fn break_due(&self) -> Option<Duration> {
+    pub(super) fn break_due(&self) -> Option<ScheduledBreak> {
         let limits = self.settings.get().rate_limit;
         let mut quota = locked(&self.quota);
-        if !quota.reached(&limits) {
-            return None;
-        }
+        let condition = quota.condition(&limits)?;
+        let duration = limits.break_length.pick();
         quota.reset();
-        Some(limits.break_length.pick())
+        (!duration.is_zero()).then_some(ScheduledBreak {
+            duration,
+            condition,
+        })
     }
 
     pub(super) fn log(&self, event: LogEvent) {

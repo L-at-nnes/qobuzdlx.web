@@ -9,7 +9,7 @@ use super::{Inner, locked};
 use crate::download::item::{ItemStatus, QueueItem, now};
 use crate::download::job::{Job, JobError, JobSetup};
 use crate::download::log::LogEvent;
-use crate::download::progress::{Gate, Halt, Progress, Wait, WaitReason};
+use crate::download::progress::{Gate, Halt, Progress, ScheduledBreak, Wait, WaitReason};
 use crate::download::report::{Outcome, Reporter};
 use crate::extensions::{self, HaltReason, ItemFinished};
 use crate::qobuz::Subscription;
@@ -284,56 +284,62 @@ impl Inner {
             || !self.client.is_signed_in()
     }
 
-    /// The wait between an item and the next one: a pause between albums, a long break every so
-    /// many, the cooldown after Qobuz asked to slow down, or the shorter wait after it could not be
-    /// reached. Both double each time they happen again.
+    /// Waits between queue items and after an outage, unless interrupted by the operator.
     async fn rest(&self, pace: Pace) {
         let limits = self.settings.get().rate_limit;
-        let (reason, duration, unreachable) = match pace {
-            Pace::None => return,
-            Pace::Unreachable { reason } => (
-                WaitReason::Unreachable,
-                limits.outage_wait(self.outages.load(Ordering::SeqCst)),
-                Some(reason),
-            ),
+        match pace {
+            Pace::None => {}
+            Pace::Unreachable { reason } => {
+                let duration = limits.outage_wait(self.outages.load(Ordering::SeqCst));
+                self.hold_back(WaitReason::Unreachable, duration, |seconds| {
+                    LogEvent::QobuzUnreachable {
+                        error: reason,
+                        seconds,
+                    }
+                })
+                .await;
+            }
             Pace::Spaced { wrote } => {
                 if !locked(&self.state).queue.has_pending() {
                     return;
                 }
-                if let Some(duration) = self.break_due() {
-                    // A break is the moment to ask whether the account still can download
+                if let Some(pause) = self.break_due() {
                     if self.client.subscription().await == Subscription::Lapsed {
                         self.log(LogEvent::SubscriptionLapsed);
                         self.halt(Halt::SubscriptionLapsed);
                         return;
                     }
-                    (WaitReason::Break, duration, None)
-                } else if wrote {
-                    (
-                        WaitReason::BetweenAlbums,
-                        limits.between_albums.pick(),
-                        None,
-                    )
+                    self.hold_back(WaitReason::Break, pause.duration, |seconds| {
+                        LogEvent::BreakStarted {
+                            seconds,
+                            condition: pause.condition,
+                        }
+                    })
+                    .await;
                 } else {
-                    // Nothing was fetched but a listing: the shortest pause is enough
-                    (
-                        WaitReason::BetweenAlbums,
-                        limits.between_albums.shortest(),
-                        None,
-                    )
+                    let duration = if wrote {
+                        limits.between_albums.pick()
+                    } else {
+                        limits.between_albums.shortest()
+                    };
+                    self.hold_back(WaitReason::BetweenAlbums, duration, |seconds| {
+                        LogEvent::BetweenAlbums { seconds }
+                    })
+                    .await;
                 }
             }
-        };
-        self.hold_back(reason, duration, unreachable).await;
+        }
     }
 
-    /// Waits and says so, until the time is up, or the queue is paused, signed out or stopped.
-    /// `unreachable` is why Qobuz could not be asked, when that is the reason of the wait.
-    async fn hold_back(&self, reason: WaitReason, duration: Duration, unreachable: Option<String>) {
+    async fn hold_back(
+        &self,
+        reason: WaitReason,
+        duration: Duration,
+        event: impl FnOnce(u64) -> LogEvent,
+    ) {
         if duration.is_zero() {
             return;
         }
-        // Listening starts before the checks, so that a pause between the two is not missed
         let stirred = self.stir.notified();
         tokio::pin!(stirred);
         stirred.as_mut().enable();
@@ -342,19 +348,7 @@ impl Inner {
         }
 
         let seconds = u64::try_from(duration.as_millis().div_ceil(1000)).unwrap_or(u64::MAX);
-        self.log(match reason {
-            WaitReason::RateLimited => LogEvent::RateLimited { seconds },
-            WaitReason::Unreachable => LogEvent::QobuzUnreachable {
-                error: unreachable.unwrap_or_default(),
-                seconds,
-            },
-            WaitReason::Break => LogEvent::BreakStarted { seconds },
-            WaitReason::DailyLimit => LogEvent::DailyLimitReached { seconds },
-            WaitReason::HourlyLimit => LogEvent::HourlyLimitReached { seconds },
-            WaitReason::UltraPatient => LogEvent::UltraPatientWait { seconds },
-            WaitReason::QuietHours => LogEvent::QuietHoursStarted { seconds },
-            WaitReason::BetweenAlbums => LogEvent::BetweenAlbums { seconds },
-        });
+        self.log(event(seconds));
         self.set_wait(Some(Wait {
             reason,
             until: now() + seconds,
@@ -474,13 +468,16 @@ impl Inner {
     }
 
     /// Tells that the item in progress rests for a long break, or that it no longer does.
-    pub(super) fn show_break(&self, break_for: Option<Duration>) {
-        let Some(duration) = break_for else {
+    pub(super) fn show_break(&self, break_for: Option<ScheduledBreak>) {
+        let Some(pause) = break_for else {
             self.set_wait(None);
             return;
         };
-        let seconds = u64::try_from(duration.as_millis().div_ceil(1000)).unwrap_or(u64::MAX);
-        self.log(LogEvent::BreakStarted { seconds });
+        let seconds = u64::try_from(pause.duration.as_millis().div_ceil(1000)).unwrap_or(u64::MAX);
+        self.log(LogEvent::BreakStarted {
+            seconds,
+            condition: pause.condition,
+        });
         self.set_wait(Some(Wait {
             reason: WaitReason::Break,
             until: now() + seconds,

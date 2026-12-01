@@ -6,6 +6,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use super::item::now;
+use super::progress::BreakCondition;
 use crate::settings::LogDetail;
 
 /// The log keeps this many lines; when it is full the oldest ones go, a slice at a time (removing
@@ -100,6 +101,7 @@ pub enum LogEvent {
     /// The long break taken every so many albums.
     BreakStarted {
         seconds: u64,
+        condition: BreakCondition,
     },
     /// The pause set between two albums.
     BetweenAlbums {
@@ -178,7 +180,7 @@ impl LogEvent {
         match self {
             Self::RateLimited { seconds }
             | Self::QobuzUnreachable { seconds, .. }
-            | Self::BreakStarted { seconds }
+            | Self::BreakStarted { seconds, .. }
             | Self::BetweenAlbums { seconds }
             | Self::DailyLimitReached { seconds }
             | Self::HourlyLimitReached { seconds }
@@ -212,9 +214,7 @@ impl LogEvent {
             | Self::GoodyFailed { .. }
             | Self::Md5FixFailed { .. }
             | Self::VerifyFailed { .. } => LogDetail::Errors,
-            Self::AttemptFailed { .. }
-            | Self::TrackTransfer { .. }
-            | Self::BetweenAlbums { .. } => LogDetail::Detailed,
+            Self::AttemptFailed { .. } | Self::TrackTransfer { .. } => LogDetail::Detailed,
             _ => LogDetail::Normal,
         }
     }
@@ -315,8 +315,12 @@ impl fmt::Display for LogEvent {
                 formatter,
                 "{error}. Nothing is failed: trying again in {seconds} s."
             ),
-            Self::BreakStarted { seconds } => {
-                write!(formatter, "Taking a break of {seconds} s.")
+            Self::BreakStarted { seconds, condition } => {
+                write!(
+                    formatter,
+                    "Taking a break of {seconds} s. Break threshold reached for {}.",
+                    condition.description()
+                )
             }
             Self::BetweenAlbums { seconds } => {
                 write!(formatter, "Waiting {seconds} s before the next album.")

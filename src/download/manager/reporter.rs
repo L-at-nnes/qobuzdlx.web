@@ -1,12 +1,11 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use super::{Event, Inner, locked};
 use crate::download::item::ItemKind;
 use crate::download::log::LogEvent;
-use crate::download::progress::{AlbumCard, Gate, TrackProgress};
+use crate::download::progress::{AlbumCard, Gate, ScheduledBreak, TrackProgress};
 use crate::download::report::{Outcome, Reporter, StepTrack};
 use crate::download::transfer::Update;
 use crate::extensions::{self, TrackSaved};
@@ -171,14 +170,16 @@ impl Reporter for ItemReporter {
     }
 
     fn break_pending(&self) -> bool {
-        locked(&self.inner.quota).reached(&self.inner.settings.get().rate_limit)
+        locked(&self.inner.quota)
+            .condition(&self.inner.settings.get().rate_limit)
+            .is_some()
     }
 
-    fn break_due(&self) -> Option<Duration> {
+    fn break_due(&self) -> Option<ScheduledBreak> {
         self.inner.break_due()
     }
 
-    fn resting(&self, break_for: Option<Duration>) {
+    fn resting(&self, break_for: Option<ScheduledBreak>) {
         self.inner.show_break(break_for);
     }
 

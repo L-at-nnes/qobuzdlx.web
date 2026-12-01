@@ -139,6 +139,30 @@ pub enum WaitReason {
     QuietHours,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BreakCondition {
+    Tracks,
+    Albums,
+    Volume,
+}
+
+impl BreakCondition {
+    pub(super) const fn description(self) -> &'static str {
+        match self {
+            Self::Tracks => "track count",
+            Self::Albums => "album count",
+            Self::Volume => "downloaded volume",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ScheduledBreak {
+    pub duration: std::time::Duration,
+    pub condition: BreakCondition,
+}
+
 /// A reason not to start another file for now, and for how long it holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Gate {

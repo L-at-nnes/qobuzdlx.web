@@ -541,7 +541,11 @@ export const fr: Record<Key, Message> = {
 	'log.daily_limit_reached':
 		"La limite quotidienne est atteinte : attente de {seconds} s, le temps qu'assez de la journée passe.",
 	'log.quiet_hours_started': 'Heures calmes : rien n\u2019est téléchargé pendant {seconds} s.',
-	'log.break_started': 'Pause de {seconds} s.',
+	'log.break_started': 'Pause de {seconds} s. Seuil atteint pour {condition}.',
+	'log.break_condition.tracks': 'le nombre de pistes',
+	'log.break_condition.albums': 'le nombre d’albums',
+	'log.break_condition.volume': 'le volume téléchargé',
+	'log.break_condition.limit': 'les téléchargements',
 	'log.between_albums': "Attente de {seconds} s avant l'album suivant.",
 
 	'settings.security': 'Accès',

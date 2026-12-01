@@ -527,7 +527,11 @@ export const en = {
 	'log.daily_limit_reached':
 		'The daily limit is reached: waiting {seconds} s for enough of the day to go by.',
 	'log.quiet_hours_started': 'Quiet hours: nothing is downloaded for the next {seconds} s.',
-	'log.break_started': 'Taking a break of {seconds} s.',
+	'log.break_started': 'Taking a break of {seconds} s. Break threshold reached for {condition}.',
+	'log.break_condition.tracks': 'track count',
+	'log.break_condition.albums': 'album count',
+	'log.break_condition.volume': 'downloaded volume',
+	'log.break_condition.limit': 'download activity',
 	'log.between_albums': 'Waiting {seconds} s before the next album.',
 
 	'settings.security': 'Access',

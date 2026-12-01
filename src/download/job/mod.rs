@@ -279,7 +279,7 @@ impl Job {
 
     /// Rests, if the long break is due, unless the item is cancelled first.
     async fn take_break(&self) -> Result<(), JobError> {
-        let Some(duration) = self.reporter.break_due() else {
+        let Some(pause) = self.reporter.break_due() else {
             return Ok(());
         };
         // A break is the moment to ask whether the account still can download: one request that
@@ -288,8 +288,8 @@ impl Job {
             self.log(LogEvent::SubscriptionLapsed);
             return Err(JobError::SubscriptionLapsed);
         }
-        self.reporter.resting(Some(duration));
-        let result = self.wait(duration).await;
+        self.reporter.resting(Some(pause));
+        let result = self.wait(pause.duration).await;
         self.reporter.resting(None);
         result
     }

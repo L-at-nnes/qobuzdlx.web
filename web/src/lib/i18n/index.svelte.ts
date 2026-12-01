@@ -92,6 +92,10 @@ export function describeLog(line: LogLine): string {
 	for (const [name, value] of Object.entries(line)) {
 		if (typeof value === 'string' || typeof value === 'number') fields[name] = value;
 	}
+	if (line.event === 'break_started') {
+		const condition = `log.break_condition.${line.condition}` as Key;
+		fields.condition = condition in en ? t(condition) : t('log.break_condition.limit');
+	}
 	let message = t(key, fields);
 	if (line.event === 'item_summary' && typeof line.unclassified === 'number' && line.unclassified > 0) {
 		message += ` · ${t('item.unclassified', { count: line.unclassified })}`;

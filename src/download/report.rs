@@ -56,12 +56,12 @@ pub trait Reporter: Send + Sync {
     }
 
     /// How long to rest now, if a long break is due.
-    fn break_due(&self) -> Option<std::time::Duration> {
+    fn break_due(&self) -> Option<super::progress::ScheduledBreak> {
         None
     }
 
     /// The item rests for this long (a long break), or no longer does.
-    fn resting(&self, _break_for: Option<std::time::Duration>) {}
+    fn resting(&self, _break_for: Option<super::progress::ScheduledBreak>) {}
 
     /// Why no file should be started now, if there is a reason: a limit that was reached.
     fn gate(&self) -> Option<super::progress::Gate> {
