@@ -38,12 +38,19 @@ pub struct RuntimeConfig {
     pub bind: SocketAddr,
     /// Access password imposed by the operator (`ACCESS_PASSWORD`), if any.
     pub access_password: Option<String>,
+    /// Allow a network bind without an interface password when set explicitly.
+    pub allow_open: bool,
     /// Mark the unlock cookie `Secure` (`COOKIE_SECURE=true`). Only for deployments served over
     /// HTTPS: browsers refuse a `Secure` cookie on plain HTTP.
     pub cookie_secure: bool,
 }
 
 impl RuntimeConfig {
+    #[must_use]
+    pub fn requires_access_password(&self) -> bool {
+        !self.bind.ip().is_loopback() && !self.allow_open
+    }
+
     /// Reads the configuration from the process environment.
     pub fn from_env() -> Result<Self, ConfigError> {
         Self::from_lookup(|name| std::env::var(name).ok())
@@ -81,6 +88,7 @@ impl RuntimeConfig {
                 .map_or_else(|| PathBuf::from(DEFAULT_DOWNLOADS_DIR), PathBuf::from),
             bind,
             access_password,
+            allow_open: non_empty("ALLOW_OPEN").as_deref() == Some("1"),
             cookie_secure: non_empty("COOKIE_SECURE")
                 .is_some_and(|value| value.eq_ignore_ascii_case("true")),
         })
@@ -107,6 +115,18 @@ mod tests {
         assert_eq!(config.extensions_dir, PathBuf::from("/config/extensions"));
         assert_eq!(config.access_password, None);
         assert!(!config.cookie_secure);
+    }
+
+    #[test]
+    fn network_binds_require_protection_unless_explicitly_open() {
+        assert!(!config(&[]).unwrap().requires_access_password());
+        let bind = ("BIND", "0.0.0.0:8080");
+        assert!(config(&[bind]).unwrap().requires_access_password());
+        assert!(
+            !config(&[bind, ("ALLOW_OPEN", "1")])
+                .unwrap()
+                .requires_access_password()
+        );
     }
 
     #[test]

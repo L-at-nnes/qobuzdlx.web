@@ -3,8 +3,8 @@
 # Or build it here from the source (takes a while the first time):
 #   docker compose up -d --build
 #
-# Then open http://<this machine>:8080. Settings go in a file named .env next to this one
-# (copy .env.example); every one of them is optional.
+# Then open http://localhost:8080. Set ACCESS_PASSWORD in a .env file next to this one
+# (see .env.example).
 services:
   qobuzdlx:
     build: .
@@ -12,10 +12,12 @@ services:
     image: ${QOBUZDLX_IMAGE:-ghcr.io/l-at-nnes/qobuzdlx.web:latest}
     container_name: qobuzdlx
     ports:
-      - "${PORT:-8080}:8080"
+      - "${PUBLISH_HOST:-127.0.0.1}:${PORT:-8080}:8080"
     environment:
-      # Password of the interface, 8 characters at least. Leave it empty to choose one in the settings.
+      # Password of the interface, 8 characters at least.
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
+      # Only set to 1 if you intentionally want an instance without an access password.
+      ALLOW_OPEN: ${ALLOW_OPEN:-0}
       # Set to true only behind a reverse proxy that serves the interface over HTTPS.
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
     volumes:

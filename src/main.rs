@@ -63,6 +63,10 @@ async fn run() -> anyhow::Result<()> {
     let settings = SettingsStore::open(&config.config_dir, &config.default_downloads_dir);
     let access = AccessStore::open(&config.config_dir, config.access_password.as_deref())?;
     if !access.is_protected() {
+        anyhow::ensure!(
+            !config.requires_access_password(),
+            "a network bind requires an interface password: set ACCESS_PASSWORD or explicitly set ALLOW_OPEN=1"
+        );
         tracing::warn!(
             "no access password is set: anyone who can reach this server can use the linked \
              Qobuz account. Set one in the settings, or with ACCESS_PASSWORD"
