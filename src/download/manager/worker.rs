@@ -358,6 +358,7 @@ impl Inner {
             WaitReason::Break => LogEvent::BreakStarted { seconds },
             WaitReason::DailyLimit => LogEvent::DailyLimitReached { seconds },
             WaitReason::HourlyLimit => LogEvent::HourlyLimitReached { seconds },
+            WaitReason::UltraPatient => LogEvent::UltraPatientWait { seconds },
             WaitReason::QuietHours => LogEvent::QuietHoursStarted { seconds },
             WaitReason::BetweenAlbums => LogEvent::BetweenAlbums { seconds },
         });
@@ -384,20 +385,33 @@ impl Inner {
                 wait,
             });
         }
-        locked(&self.budget)
-            .wait(now, limits.daily_limit())
-            .map(|wait| Gate {
-                reason: WaitReason::DailyLimit,
-                wait,
-            })
-            .or_else(|| {
-                locked(&self.pace)
-                    .wait(tokio::time::Instant::now(), limits.tracks_per_hour)
-                    .map(|wait| Gate {
-                        reason: WaitReason::HourlyLimit,
+        let volume = {
+            let budget = locked(&self.budget);
+            budget
+                .wait(now, limits.daily_limit())
+                .map(|wait| Gate {
+                    reason: WaitReason::DailyLimit,
+                    wait,
+                })
+                .or_else(|| {
+                    let wait = limits
+                        .ultra_patient
+                        .then(|| budget.ultra_wait(now))
+                        .flatten()?;
+                    Some(Gate {
+                        reason: WaitReason::UltraPatient,
                         wait,
                     })
-            })
+                })
+        };
+        volume.or_else(|| {
+            locked(&self.pace)
+                .wait(tokio::time::Instant::now(), limits.tracks_per_hour)
+                .map(|wait| Gate {
+                    reason: WaitReason::HourlyLimit,
+                    wait,
+                })
+        })
     }
 
     /// Tells that the queue holds back for this reason, or that it no longer does. The log says it
@@ -416,6 +430,7 @@ impl Inner {
             self.log(match gate.reason {
                 WaitReason::DailyLimit => LogEvent::DailyLimitReached { seconds },
                 WaitReason::HourlyLimit => LogEvent::HourlyLimitReached { seconds },
+                WaitReason::UltraPatient => LogEvent::UltraPatientWait { seconds },
                 WaitReason::QuietHours => LogEvent::QuietHoursStarted { seconds },
                 WaitReason::BetweenAlbums
                 | WaitReason::Break

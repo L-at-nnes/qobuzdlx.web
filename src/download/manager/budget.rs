@@ -21,6 +21,8 @@ struct Entry {
     /// When, in Unix seconds.
     at: u64,
     bytes: u64,
+    #[serde(default)]
+    tracks: u32,
 }
 
 #[derive(Debug)]
@@ -43,8 +45,13 @@ impl Budget {
             Some(last) if last.at / GRAIN == now / GRAIN => {
                 last.bytes = last.bytes.saturating_add(bytes);
                 last.at = now;
+                last.tracks = last.tracks.saturating_add(1);
             }
-            _ => self.entries.push_back(Entry { at: now, bytes }),
+            _ => self.entries.push_back(Entry {
+                at: now,
+                bytes,
+                tracks: 1,
+            }),
         }
         if let Err(error) = self.file.save_compact(&self.entries) {
             tracing::warn!(%error, "the daily usage could not be saved");
@@ -57,6 +64,22 @@ impl Budget {
             .iter()
             .filter(|entry| entry.at + WINDOW > now)
             .fold(0, |total, entry| total.saturating_add(entry.bytes))
+    }
+
+    /// After 80 saved tracks, give the last transfer a 30-minute gap before the next one.
+    pub(super) fn ultra_wait(&self, now: u64) -> Option<Duration> {
+        let last = self.entries.back()?;
+        let wait = last.at.saturating_add(1800).saturating_sub(now);
+        if wait == 0 {
+            return None;
+        }
+        let tracks = self
+            .entries
+            .iter()
+            .rev()
+            .take_while(|entry| entry.at.saturating_add(WINDOW) > now)
+            .fold(0_u32, |count, entry| count.saturating_add(entry.tracks));
+        (tracks >= 80).then(|| Duration::from_secs(wait))
     }
 
     pub(super) fn next_reset(&self, now: u64) -> Option<u64> {
@@ -168,6 +191,22 @@ mod tests {
             budget.wait(100 + WINDOW - 1, 50 * GB),
             Some(Duration::from_secs(1))
         );
+    }
+
+    #[test]
+    fn ultra_patient_waits_after_eighty_tracks_and_again_after_the_next() {
+        let directory = TempDir::new().unwrap();
+        let mut budget = Budget::load(directory.path());
+        for at in 1000..1079 {
+            budget.record(at, 1);
+        }
+        assert_eq!(budget.ultra_wait(1079), None);
+        budget.record(1079, 1);
+        assert_eq!(budget.ultra_wait(1079), Some(Duration::from_secs(1800)));
+        assert_eq!(budget.ultra_wait(2879), None);
+        budget.record(2879, 1);
+        assert_eq!(budget.ultra_wait(2879), Some(Duration::from_secs(1800)));
+        assert_eq!(budget.ultra_wait(2879 + WINDOW), None);
     }
 
     #[test]

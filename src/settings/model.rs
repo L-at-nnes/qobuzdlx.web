@@ -508,6 +508,8 @@ pub struct RateLimit {
     pub daily_limit_gb: u32,
     /// Track downloads started in any hour. Zero disables the hourly limit.
     pub tracks_per_hour: u32,
+    /// Add a 30-minute wait per track after 80 tracks in the last 24 hours.
+    pub ultra_patient: bool,
     /// Hours of the day when nothing is downloaded.
     pub quiet_hours: QuietHours,
 }
@@ -540,6 +542,7 @@ impl RateLimit {
             max_speed_mb: 0,
             daily_limit_gb: 0,
             tracks_per_hour: 0,
+            ultra_patient: false,
             quiet_hours: QuietHours::OFF,
         }
     }
@@ -619,6 +622,7 @@ impl Default for RateLimit {
             max_speed_mb: 10,
             daily_limit_gb: 50,
             tracks_per_hour: 60,
+            ultra_patient: false,
             quiet_hours: QuietHours::OFF,
         }
     }

@@ -112,6 +112,9 @@ pub enum LogEvent {
     HourlyLimitReached {
         seconds: u64,
     },
+    UltraPatientWait {
+        seconds: u64,
+    },
     /// The quiet hours of the day begin: nothing is started until they end.
     QuietHoursStarted {
         seconds: u64,
@@ -179,6 +182,7 @@ impl LogEvent {
             | Self::BetweenAlbums { seconds }
             | Self::DailyLimitReached { seconds }
             | Self::HourlyLimitReached { seconds }
+            | Self::UltraPatientWait { seconds }
             | Self::QuietHoursStarted { seconds } => Some(*seconds),
             _ => None,
         }
@@ -195,6 +199,7 @@ impl LogEvent {
             | Self::SessionExpired
             | Self::RateLimited { .. }
             | Self::HourlyLimitReached { .. }
+            | Self::UltraPatientWait { .. }
             | Self::QobuzUnreachable { .. }
             | Self::TrackFailed { .. }
             | Self::AlbumFailed { .. }
@@ -315,6 +320,12 @@ impl fmt::Display for LogEvent {
             }
             Self::BetweenAlbums { seconds } => {
                 write!(formatter, "Waiting {seconds} s before the next album.")
+            }
+            Self::UltraPatientWait { seconds } => {
+                write!(
+                    formatter,
+                    "Ultra-patient mode. Waiting {seconds} s before the next track."
+                )
             }
             Self::HourlyLimitReached { seconds } => {
                 write!(

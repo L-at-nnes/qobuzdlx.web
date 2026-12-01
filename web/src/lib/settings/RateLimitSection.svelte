@@ -49,7 +49,7 @@
 	type ProfileLimits = Omit<RateLimit, 'max_speed_mb' | 'daily_limit_gb' | 'quiet_hours'>;
 
 	type Profile = {
-		id: 'light' | 'careful' | 'patient';
+		id: 'light' | 'careful' | 'patient' | 'ultra';
 		parallel: number;
 		limits: ProfileLimits;
 	};
@@ -67,6 +67,7 @@
 				break_after_megabytes: 3000,
 				break_length: { min_ms: 120_000, max_ms: 300_000 },
 				tracks_per_hour: 60,
+				ultra_patient: false,
 				cooldown_ms: 60_000
 			}
 		},
@@ -81,6 +82,7 @@
 				break_after_megabytes: 2000,
 				break_length: { min_ms: 180_000, max_ms: 480_000 },
 				tracks_per_hour: 50,
+				ultra_patient: false,
 				cooldown_ms: 120_000
 			}
 		},
@@ -95,6 +97,22 @@
 				break_after_megabytes: 1000,
 				break_length: { min_ms: 300_000, max_ms: 900_000 },
 				tracks_per_hour: 40,
+				ultra_patient: false,
+				cooldown_ms: 300_000
+			}
+		},
+		{
+			id: 'ultra',
+			parallel: 1,
+			limits: {
+				between_tracks: { min_ms: 4000, max_ms: 8000 },
+				between_albums: { min_ms: 40_000, max_ms: 90_000 },
+				break_after_tracks: 0,
+				break_after_albums: 0,
+				break_after_megabytes: 0,
+				break_length: { min_ms: 0, max_ms: 0 },
+				tracks_per_hour: 60,
+				ultra_patient: true,
 				cooldown_ms: 300_000
 			}
 		}
@@ -118,6 +136,7 @@
 			mine.break_after_albums === theirs.break_after_albums &&
 			mine.break_after_megabytes === theirs.break_after_megabytes &&
 			mine.tracks_per_hour === theirs.tracks_per_hour &&
+			Boolean(mine.ultra_patient) === theirs.ultra_patient &&
 			mine.cooldown_ms === theirs.cooldown_ms
 		);
 	}
@@ -268,7 +287,7 @@
 					<span class="name">{t(`settings.rate.profile.${profile.id}`)}</span>
 					<span class="scope">{t(`settings.rate.profile.${profile.id}.scope`)}</span>
 					<span class="figures meta">
-						{t('settings.rate.profile.figures', {
+						{profile.id === 'ultra' ? t('settings.rate.profile.ultra.figures') : t('settings.rate.profile.figures', {
 							albums: profile.limits.break_after_albums,
 							from: minutes(profile.limits.break_length.min_ms),
 							to: minutes(profile.limits.break_length.max_ms)
@@ -344,6 +363,11 @@
 
 	<div class="group">
 		<h3>{t('settings.rate.limits')}</h3>
+		<Switch
+			label={t('settings.rate.profile.ultra')}
+			hint={t('settings.rate.profile.ultra.figures')}
+			bind:checked={draft.rate_limit.ultra_patient}
+		/>
 		<TextField
 			label={t('settings.rate.hourly.label')}
 			hint={t('settings.rate.hourly.hint')}

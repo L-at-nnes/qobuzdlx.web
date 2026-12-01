@@ -528,6 +528,11 @@ export const fr: Record<Key, Message> = {
 	'downloads.wait.quiet_hours': 'Heures calmes. Reprise à {time}.',
 	'downloads.wait.unreachable':
 		"Qobuz est injoignable. Rien n'est mis en échec : nouvel essai à {time}.",
+	'settings.rate.profile.ultra': 'Ultra-patient',
+	'settings.rate.profile.ultra.scope': 'Une piste à la fois',
+	'settings.rate.profile.ultra.figures': 'Après 80 pistes en 24 heures, 30 min de pause après chaque piste.',
+	'downloads.wait.ultra_patient': 'Mode ultra-patient. Prochaine piste à {time}.',
+	'log.ultra_patient_wait': 'Mode ultra-patient. Attente de {seconds} s avant la prochaine piste.',
 	'log.resumeAt': 'Reprise prévue le {time}.',
 	'log.rate_limited': 'Qobuz a demandé de ralentir : attente de {seconds} s, puis nouvel essai.',
 	'log.qobuz_unreachable':

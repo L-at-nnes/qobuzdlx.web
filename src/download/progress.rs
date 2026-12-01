@@ -133,6 +133,8 @@ pub enum WaitReason {
     DailyLimit,
     /// The count of tracks started in the last hour has reached the limit.
     HourlyLimit,
+    /// The gap between tracks after the ultra-patient threshold.
+    UltraPatient,
     /// The hours of the day when nothing is downloaded.
     QuietHours,
 }

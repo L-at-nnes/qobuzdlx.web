@@ -515,6 +515,11 @@ export const en = {
 	'downloads.wait.quiet_hours': 'Quiet hours. Going on at {time}.',
 	'downloads.wait.unreachable':
 		'Qobuz cannot be reached. Nothing is failed: trying again at {time}.',
+	'settings.rate.profile.ultra': 'Ultra-patient',
+	'settings.rate.profile.ultra.scope': 'One track at a time',
+	'settings.rate.profile.ultra.figures': 'After 80 tracks in 24 hours, wait 30 minutes after each track.',
+	'downloads.wait.ultra_patient': 'Ultra-patient mode. Next track at {time}.',
+	'log.ultra_patient_wait': 'Ultra-patient mode. Waiting {seconds} s before the next track.',
 	'log.resumeAt': 'Scheduled resume at {time}.',
 	'log.rate_limited': 'Qobuz asked to slow down: waiting {seconds} s, then trying again.',
 	'log.qobuz_unreachable': '{error}. Nothing is failed: trying again in {seconds} s.',

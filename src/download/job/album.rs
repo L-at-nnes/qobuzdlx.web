@@ -101,7 +101,11 @@ impl Job {
 
         {
             let job = &*self;
-            let parallel = job.settings.advanced.parallel();
+            let parallel = if job.settings.rate_limit.ultra_patient {
+                1
+            } else {
+                job.settings.advanced.parallel()
+            };
             let mut waiting = tracks.iter().enumerate().peekable();
             let mut running = FuturesUnordered::new();
 
