@@ -111,7 +111,7 @@ impl Error {
     #[must_use]
     pub fn is_transient(&self) -> bool {
         match self {
-            Self::Network(_) | Self::Blocked { .. } => true,
+            Self::Network(_) => true,
             Self::Api { status, .. } => is_transient_status(*status),
             _ => false,
         }
@@ -229,6 +229,7 @@ mod tests {
         let blocked = Error::from_response(StatusCode::FORBIDDEN, page);
 
         assert!(blocked.is_blocked());
+        assert!(!blocked.is_transient());
         assert!(blocked.is_unreachable());
         assert_eq!(blocked.status(), None, "not an answer of the API");
         assert!(!blocked.is_session_gone());
