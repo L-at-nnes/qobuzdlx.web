@@ -13,6 +13,9 @@
 	const finished = $derived(item.status !== 'pending' && item.status !== 'running');
 	const failedCount = $derived(item.failures.length + item.left_out);
 	const counted = $derived(item.downloaded + item.skipped + failedCount > 0);
+	const alreadyThere = $derived(item.already_there ?? 0);
+	const unavailable = $derived(item.unavailable ?? 0);
+	const unclassified = $derived(Math.max(0, item.skipped - alreadyThere - unavailable));
 	const failed = $derived(failedCount > 0);
 	const expired = $derived(item.status === 'failed' && item.error?.includes('session'));
 </script>
@@ -29,9 +32,13 @@
 					<span class="meta figures">
 						{t('item.counts', {
 							downloaded: item.downloaded,
-							skipped: item.skipped,
+							already_there: alreadyThere,
+							unavailable,
 							failed: failedCount
 						})}
+						{#if unclassified > 0}
+							? {t('item.unclassified', { count: unclassified })}
+						{/if}
 					</span>
 				{/if}
 			</p>

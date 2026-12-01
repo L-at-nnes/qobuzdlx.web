@@ -75,6 +75,8 @@ pub trait Reporter: Send + Sync {
 pub struct Outcome {
     pub downloaded: u32,
     pub skipped: u32,
+    pub already_there: u32,
+    pub unavailable: u32,
     pub failures: Vec<FailedTrack>,
     /// The parts of the item that could not be had and may be later: see [`QueueItem::left_out`].
     pub left_out: Vec<String>,
@@ -90,6 +92,8 @@ impl Outcome {
         Self {
             downloaded: item.downloaded,
             skipped: item.skipped,
+            already_there: item.already_there,
+            unavailable: item.unavailable,
             failures: item.failures.clone(),
             left_out: item.left_out.clone(),
             playlist_entries: item.playlist_entries.clone(),
@@ -99,6 +103,8 @@ impl Outcome {
     pub fn write_to(&self, item: &mut QueueItem) {
         item.downloaded = self.downloaded;
         item.skipped = self.skipped;
+        item.already_there = self.already_there;
+        item.unavailable = self.unavailable;
         item.failures.clone_from(&self.failures);
         item.left_out.clone_from(&self.left_out);
         item.playlist_entries.clone_from(&self.playlist_entries);
@@ -108,8 +114,14 @@ impl Outcome {
         self.downloaded += 1;
     }
 
-    pub fn left_alone(&mut self) {
+    pub fn already_there(&mut self) {
         self.skipped += 1;
+        self.already_there += 1;
+    }
+
+    pub fn unavailable(&mut self) {
+        self.skipped += 1;
+        self.unavailable += 1;
     }
 
     pub fn failed(&mut self, track_id: u64, title: impl Into<String>, error: impl Into<String>) {
@@ -158,7 +170,8 @@ mod tests {
 
         outcome.written();
         outcome.written();
-        outcome.left_alone();
+        outcome.already_there();
+        assert_eq!(outcome.already_there, 1);
         outcome.failed(5, "Song", "restricted");
 
         assert_eq!((outcome.downloaded, outcome.skipped), (2, 1));

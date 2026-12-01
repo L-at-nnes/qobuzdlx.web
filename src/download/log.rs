@@ -67,7 +67,9 @@ pub enum LogEvent {
     Done,
     ItemSummary {
         downloaded: u32,
-        skipped: u32,
+        already_there: u32,
+        unavailable: u32,
+        unclassified: u32,
         failed: u32,
     },
     Complete,
@@ -254,13 +256,19 @@ impl fmt::Display for LogEvent {
             Self::Done => write!(formatter, " DONE"),
             Self::ItemSummary {
                 downloaded,
-                skipped,
+                already_there,
+                unavailable,
+                unclassified,
                 failed,
             } => {
                 write!(
                     formatter,
-                    "Summary - downloaded: {downloaded}, skipped: {skipped}, failed: {failed}"
-                )
+                    "Summary - downloaded: {downloaded}, already there: {already_there}, unavailable: {unavailable}, failed: {failed}"
+                )?;
+                if *unclassified > 0 {
+                    write!(formatter, ", skipped (legacy): {unclassified}")?;
+                }
+                Ok(())
             }
             Self::Complete => write!(formatter, "DOWNLOAD COMPLETE"),
             Self::Aborted => write!(formatter, "Download cancelled."),
@@ -492,7 +500,9 @@ mod tests {
         log.push(
             LogEvent::ItemSummary {
                 downloaded: 1,
-                skipped: 2,
+                already_there: 1,
+                unavailable: 1,
+                unclassified: 0,
                 failed: 3,
             },
             LogDetail::Errors,
@@ -500,7 +510,7 @@ mod tests {
 
         assert_eq!(
             texts(&log),
-            ["Summary - downloaded: 1, skipped: 2, failed: 3"]
+            ["Summary - downloaded: 1, already there: 1, unavailable: 1, failed: 3"]
         );
     }
 

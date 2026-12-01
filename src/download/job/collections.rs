@@ -38,7 +38,11 @@ impl Job {
         if outcome.downloaded + outcome.skipped > 0 || !outcome.failures.is_empty() {
             self.log(LogEvent::ItemSummary {
                 downloaded: outcome.downloaded,
-                skipped: outcome.skipped,
+                already_there: outcome.already_there,
+                unavailable: outcome.unavailable,
+                unclassified: outcome
+                    .skipped
+                    .saturating_sub(outcome.already_there + outcome.unavailable),
                 failed: u32::try_from(outcome.failures.len()).unwrap_or(u32::MAX),
             });
         }
@@ -183,7 +187,7 @@ impl Job {
                     self.log(LogEvent::ArtistGone {
                         artist_id: listed.id,
                     });
-                    self.outcome.left_alone();
+                    self.outcome.unavailable();
                     self.outcome_changed();
                 }
                 Err(error @ (JobError::Track(_) | JobError::Api(_))) => {
@@ -241,7 +245,7 @@ impl Job {
                     self.log(LogEvent::AlbumGone {
                         album_id: album_id.clone(),
                     });
-                    self.outcome.left_alone();
+                    self.outcome.unavailable();
                     self.outcome_changed();
                 }
                 Err(error @ (JobError::Track(_) | JobError::Api(_))) => {

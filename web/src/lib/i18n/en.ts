@@ -222,7 +222,8 @@ export const en = {
 	'status.failed': 'Failed',
 	'status.cancelled': 'Cancelled',
 
-	'item.counts': '{downloaded} downloaded, {skipped} skipped, {failed} failed',
+	'item.unclassified': '{count} skipped (legacy)',
+	'item.counts': '{downloaded} downloaded, {already_there} already there, {unavailable} unavailable, {failed} failed',
 	'item.retry': 'Download again',
 	'item.retryFailures': 'Retry what failed',
 	'item.moveUp': 'Move up',
@@ -256,7 +257,7 @@ export const en = {
 	'log.quality_failed': '{quality} failed after {attempts} attempts: {error}',
 	'log.track_transfer': 'Received {quality}, {megabytes} MB at {megabytes_per_second} MB/s',
 	'log.done': 'Done',
-	'log.item_summary': '{downloaded} downloaded, {skipped} skipped, {failed} failed',
+	'log.item_summary': '{downloaded} downloaded, {already_there} already there, {unavailable} unavailable, {failed} failed',
 	'log.complete': 'Complete',
 	'log.aborted': 'Cancelled',
 	'log.queue_drained': 'The queue is finished',

@@ -90,7 +90,7 @@ impl Job {
             None => None,
         };
         let Some(album_id) = album_id else {
-            self.outcome.left_alone();
+            self.outcome.unavailable();
             self.outcome_changed();
             return Ok(());
         };

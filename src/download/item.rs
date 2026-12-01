@@ -86,6 +86,10 @@ pub struct QueueItem {
     /// Files written, files skipped (already there, unavailable) and tracks that failed.
     pub downloaded: u32,
     pub skipped: u32,
+    #[serde(default)]
+    pub already_there: u32,
+    #[serde(default)]
+    pub unavailable: u32,
     pub failures: Vec<FailedTrack>,
     /// What the files written weigh, in bytes: it tells how heavy an item of this kind usually is.
     #[serde(default)]
@@ -131,6 +135,8 @@ impl QueueItem {
             finished_at: None,
             downloaded: 0,
             skipped: 0,
+            already_there: 0,
+            unavailable: 0,
             failures: Vec::new(),
             bytes: 0,
             playlist_entries: Vec::new(),
@@ -164,6 +170,8 @@ impl QueueItem {
     pub fn reset_outcome(&mut self) {
         self.downloaded = 0;
         self.skipped = 0;
+        self.already_there = 0;
+        self.unavailable = 0;
         self.bytes = 0;
         self.failures.clear();
         self.playlist_entries.clear();

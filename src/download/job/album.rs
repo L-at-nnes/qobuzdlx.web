@@ -133,7 +133,8 @@ impl Job {
                 };
                 match result {
                     Ok(TrackEnd::Written) => outcome.written(),
-                    Ok(TrackEnd::AlreadyThere | TrackEnd::LeftAlone) => outcome.left_alone(),
+                    Ok(TrackEnd::AlreadyThere) => outcome.already_there(),
+                    Ok(TrackEnd::LeftAlone) => outcome.unavailable(),
                     Err(JobError::Track(error)) => {
                         let error = error.to_string();
                         job.log(LogEvent::TrackFailed {
@@ -370,7 +371,7 @@ impl Job {
     /// Counts a track that is in place: written now, or already there.
     pub(super) fn record(&mut self, already_existed: bool) {
         if already_existed {
-            self.outcome.left_alone();
+            self.outcome.already_there();
         } else {
             self.outcome.written();
         }

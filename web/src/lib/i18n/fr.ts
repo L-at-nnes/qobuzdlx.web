@@ -227,6 +227,7 @@ export const fr: Record<Key, Message> = {
 	'status.failed': 'Échec',
 	'status.cancelled': 'Annulé',
 
+	'item.unclassified': '{count} ignor?es (historique)',
 	'item.counts': '{downloaded} téléchargées, {skipped} ignorées, {failed} en échec',
 	'item.retry': 'Télécharger à nouveau',
 	'item.retryFailures': 'Relancer ce qui a échoué',

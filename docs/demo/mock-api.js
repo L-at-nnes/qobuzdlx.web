@@ -300,7 +300,7 @@ async (page) => {
 				add('track_transfer', { quality: 'FLAC 24-bit/96 kHz', megabytes: 118.4 + number * 17.2, megabytes_per_second: 3.9 + number / 10 });
 				add('done');
 			}
-			add('item_summary', { downloaded: 3, skipped: 0, failed: 0 });
+			add('item_summary', { downloaded: 3, already_there: 0, unavailable: 0, failed: 0 });
 			add('complete');
 			if (album === 2) add('break_started', { seconds: 187 });
 			else add('between_albums', { seconds: 4 + album * 3 }, 'detailed');
