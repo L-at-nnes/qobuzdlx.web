@@ -13,6 +13,7 @@
 		label?: string;
 		/** Makes it a link that looks like a button (a file to download, a page). */
 		href?: string;
+		download?: boolean;
 		children?: Snippet;
 	}
 
@@ -23,6 +24,7 @@
 		loading = false,
 		label,
 		href,
+		download = false,
 		children,
 		disabled,
 		type = 'button',
@@ -34,7 +36,7 @@
 	this={href ? 'a' : 'button'}
 	type={href ? undefined : type}
 	{href}
-	download={href ? '' : undefined}
+	download={href && download ? '' : undefined}
 	class='button {variant} {size}'
 	class:icon-only={!children}
 	class:loading

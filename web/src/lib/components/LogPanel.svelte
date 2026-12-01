@@ -28,7 +28,7 @@
 	<div class="head">
 		<h1 id="log-title">{t('log.title')}</h1>
 		<div class="tools">
-			<Button size="sm" variant="ghost" icon="download" href={LOG_EXPORT_URL}>
+			<Button size="sm" variant="ghost" icon="download" href={LOG_EXPORT_URL} download>
 				{t('log.export')}
 			</Button>
 			<Button size="sm" variant="ghost" icon="trash" onclick={clear} disabled={downloads.log.length === 0}>
