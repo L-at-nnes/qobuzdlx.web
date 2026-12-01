@@ -113,6 +113,25 @@ const KIND_OF_BLUE: [(u64, u32, &str); 3] = [
 // ─── Album ───
 
 #[tokio::test]
+async fn an_album_missing_its_advertised_track_list_fails() {
+    let rig = Rig::new().await;
+    rig.server.on("/api/album/get", |_| {
+        Reply::json(json!({
+            "id": "alb", "title": "Album", "tracks_count": 12, "streamable": true
+        }))
+    });
+
+    let (result, outcome) = rig.run(ItemKind::Album, "alb").await;
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("announced 12 tracks")
+    );
+    assert_eq!(outcome.downloaded, 0);
+}
+
+#[tokio::test]
 async fn an_album_found_whole_on_the_disk_costs_its_listing_and_nothing_else() {
     let rig = Rig::new().await;
     rig.add_album("alb", "Kind of Blue", "Miles Davis", &KIND_OF_BLUE);
@@ -238,7 +257,9 @@ async fn an_album_gives_its_tracks_and_its_cover_in_the_folder_of_the_artist() {
         event,
         LogEvent::ItemSummary {
             downloaded: 3,
-            skipped: 0,
+            already_there: 0,
+            unavailable: 0,
+            unclassified: 0,
             failed: 0
         }
     )));

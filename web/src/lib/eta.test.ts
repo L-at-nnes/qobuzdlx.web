@@ -12,6 +12,8 @@ const NO_WAITS: RateLimit = {
 	cooldown_ms: 60_000,
 	max_speed_mb: 0,
 	daily_limit_gb: 0,
+	tracks_per_hour: 0,
+	ultra_patient: false,
 	quiet_hours: { enabled: false, from_minute: 1380, to_minute: 420, utc_offset_minutes: 0 }
 };
 
