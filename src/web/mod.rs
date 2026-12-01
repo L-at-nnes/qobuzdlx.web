@@ -13,7 +13,6 @@ mod session;
 mod settings;
 mod state;
 
-use axum::extract::State;
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -49,15 +48,9 @@ pub fn router(state: AppState) -> Router {
 
 #[derive(Serialize)]
 struct Health {
-    app: &'static str,
-    version: &'static str,
+    status: &'static str,
 }
 
-/// Answers without being asked for a password and without any data of the account: enough for a
-/// client to check that an address is a `QobuzDLX`.
-async fn health(State(state): State<AppState>) -> Json<Health> {
-    Json(Health {
-        app: "QobuzDLX",
-        version: state.version,
-    })
+async fn health() -> Json<Health> {
+    Json(Health { status: "ok" })
 }

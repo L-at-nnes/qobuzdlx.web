@@ -20,10 +20,7 @@ async fn the_health_check_needs_no_password() {
     let answer = app.browser().get("/healthz").await;
 
     assert_eq!(answer.status, 200);
-    assert_eq!(
-        answer.json(),
-        json!({ "app": "QobuzDLX", "version": "test" })
-    );
+    assert_eq!(answer.json(), json!({ "status": "ok" }));
 }
 
 #[tokio::test]
