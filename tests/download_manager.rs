@@ -1662,8 +1662,16 @@ async fn a_network_that_qobuz_refuses_stops_the_queue_instead_of_waiting_for_it(
     .await;
     assert_eq!(halts_told(&told), [HaltReason::Blocked]);
 
-    // Another network: the queue goes on
+    // A working endpoint and new work do not clear a halt.
     blocked.store(false, std::sync::atomic::Ordering::SeqCst);
+    rig.catalogue
+        .add_album("three", "Third", "Artist", &[(23, 1, "C")]);
+    manager
+        .enqueue(&album_url("three"), Display::default())
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    assert_eq!(manager.progress().halt, Some(Halt::Blocked));
+    assert_eq!(rig.catalogue.server.count("/api/album/get"), 1);
     manager.resume();
     assert_eq!(
         finished(&manager, &album_url("one")).await,

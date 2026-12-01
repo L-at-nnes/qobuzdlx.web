@@ -855,7 +855,7 @@ async fn an_album_that_fails_is_remembered_the_next_goes_on_and_the_item_fails()
         &[(41, 1, "Pharaoh's Dance")],
     );
     artist_with(&rig, &["bad", "a2"], |id| {
-        (id == "bad").then(|| Reply::error(500, "broken"))
+        (id == "bad").then(|| Reply::error(400, "broken"))
     });
 
     let (result, outcome) = rig.run(ItemKind::Artist, "1").await;
@@ -913,7 +913,7 @@ async fn an_item_that_stops_on_something_else_does_not_claim_to_have_gone_throug
     let rig = Rig::new().await;
     rig.add_album("bad", "Broken", "Miles Davis", &[(51, 1, "One")]);
     artist_with(&rig, &["bad", "a2"], |id| match id {
-        "bad" => Some(Reply::error(500, "broken")),
+        "bad" => Some(Reply::error(400, "broken")),
         // The session ends before the item gets to the last album
         _ => Some(Reply::error(401, "expired")),
     });
