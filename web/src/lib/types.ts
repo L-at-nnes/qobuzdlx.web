@@ -240,6 +240,7 @@ export interface RateLimit {
 	max_speed_mb: number;
 	/** Gigabytes (a billion bytes) written in any 24 hours at most. 0: no limit. */
 	daily_limit_gb: number;
+	tracks_per_hour: number;
 	/** Hours of the day when nothing is downloaded. */
 	quiet_hours: QuietHours;
 }

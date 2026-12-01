@@ -506,6 +506,8 @@ pub struct RateLimit {
     /// The most that is written in any 24 hours, in gigabytes (a billion bytes). When it is reached
     /// the queue waits until enough of the day has gone by, and goes on by itself. `0`: no limit.
     pub daily_limit_gb: u32,
+    /// Track downloads started in any hour. Zero disables the hourly limit.
+    pub tracks_per_hour: u32,
     /// Hours of the day when nothing is downloaded.
     pub quiet_hours: QuietHours,
 }
@@ -521,6 +523,7 @@ impl RateLimit {
     pub const SPEED_LIMIT_MAX_MB: u32 = 10_000;
     /// The highest daily limit that may be set, in gigabytes.
     pub const DAILY_LIMIT_MAX_GB: u32 = 100_000;
+    pub const TRACKS_PER_HOUR_MAX: u32 = 1000;
 
     /// No wait anywhere but after Qobuz asked for one, for programs that talk to a server of their
     /// own.
@@ -536,6 +539,7 @@ impl RateLimit {
             cooldown_ms: 1000,
             max_speed_mb: 0,
             daily_limit_gb: 0,
+            tracks_per_hour: 0,
             quiet_hours: QuietHours::OFF,
         }
     }
@@ -556,6 +560,7 @@ impl RateLimit {
             && self.cooldown_ms <= Delay::LIMIT_MS
             && self.max_speed_mb <= Self::SPEED_LIMIT_MAX_MB
             && self.daily_limit_gb <= Self::DAILY_LIMIT_MAX_GB
+            && self.tracks_per_hour <= Self::TRACKS_PER_HOUR_MAX
             && self.quiet_hours.is_valid()
     }
 
@@ -613,6 +618,7 @@ impl Default for RateLimit {
             cooldown_ms: 60_000,
             max_speed_mb: 10,
             daily_limit_gb: 50,
+            tracks_per_hour: 60,
             quiet_hours: QuietHours::OFF,
         }
     }

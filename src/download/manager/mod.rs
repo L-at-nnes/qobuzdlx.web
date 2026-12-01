@@ -2,6 +2,7 @@
 //! the worker that goes through the queue one item at a time.
 
 mod budget;
+mod pace;
 mod quota;
 mod reporter;
 mod worker;
@@ -142,6 +143,7 @@ pub(super) struct Inner {
     pub(super) outages: AtomicU32,
     /// What was fetched since the last long break.
     quota: Mutex<quota::Quota>,
+    pace: Mutex<pace::Pacer>,
     /// What was written in the last 24 hours, which the daily limit is measured against.
     budget: Mutex<budget::Budget>,
     /// The interface was told the session expired, and has not been given a new one since.
@@ -220,6 +222,7 @@ impl Manager {
                 strikes: AtomicU32::new(0),
                 outages: AtomicU32::new(0),
                 quota: Mutex::default(),
+                pace: Mutex::default(),
                 budget: Mutex::new(budget::Budget::load(&config.config_dir)),
                 expiry_announced: AtomicBool::new(false),
             }),

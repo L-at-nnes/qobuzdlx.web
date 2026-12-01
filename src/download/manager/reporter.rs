@@ -186,6 +186,18 @@ impl Reporter for ItemReporter {
         self.inner.gate()
     }
 
+    fn reserve_track(&self) -> Option<Gate> {
+        use crate::download::progress::WaitReason;
+
+        let limit = self.inner.settings.get().rate_limit.tracks_per_hour;
+        locked(&self.inner.pace)
+            .reserve(tokio::time::Instant::now(), limit)
+            .map(|wait| Gate {
+                reason: WaitReason::HourlyLimit,
+                wait,
+            })
+    }
+
     fn holding(&self, gate: Option<Gate>) {
         self.inner.show_gate(gate);
     }

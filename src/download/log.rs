@@ -109,6 +109,9 @@ pub enum LogEvent {
     DailyLimitReached {
         seconds: u64,
     },
+    HourlyLimitReached {
+        seconds: u64,
+    },
     /// The quiet hours of the day begin: nothing is started until they end.
     QuietHoursStarted {
         seconds: u64,
@@ -168,6 +171,19 @@ pub enum LogEvent {
 }
 
 impl LogEvent {
+    fn wait_seconds(&self) -> Option<u64> {
+        match self {
+            Self::RateLimited { seconds }
+            | Self::QobuzUnreachable { seconds, .. }
+            | Self::BreakStarted { seconds }
+            | Self::BetweenAlbums { seconds }
+            | Self::DailyLimitReached { seconds }
+            | Self::HourlyLimitReached { seconds }
+            | Self::QuietHoursStarted { seconds } => Some(*seconds),
+            _ => None,
+        }
+    }
+
     /// The least detailed level that shows the event.
     #[must_use]
     pub const fn level(&self) -> LogDetail {
@@ -178,6 +194,7 @@ impl LogEvent {
             | Self::Error { .. }
             | Self::SessionExpired
             | Self::RateLimited { .. }
+            | Self::HourlyLimitReached { .. }
             | Self::QobuzUnreachable { .. }
             | Self::TrackFailed { .. }
             | Self::AlbumFailed { .. }
@@ -298,6 +315,12 @@ impl fmt::Display for LogEvent {
             }
             Self::BetweenAlbums { seconds } => {
                 write!(formatter, "Waiting {seconds} s before the next album.")
+            }
+            Self::HourlyLimitReached { seconds } => {
+                write!(
+                    formatter,
+                    "Hourly track limit reached. Waiting {seconds} s."
+                )
             }
             Self::DailyLimitReached { seconds } => write!(
                 formatter,
@@ -435,6 +458,15 @@ impl Log {
                 text.push(' ');
             }
             text.push_str(&line.event.to_string());
+            if let Some(seconds) = line.event.wait_seconds()
+                && let Ok(resume) = i64::try_from(line.at.saturating_add(seconds))
+                && let Ok(resume) = OffsetDateTime::from_unix_timestamp(resume)
+                && let Ok(resume) = resume.format(&Rfc3339)
+            {
+                text.push_str(" Scheduled resume at ");
+                text.push_str(&resume);
+                text.push('.');
+            }
             text.push('\n');
         }
         text

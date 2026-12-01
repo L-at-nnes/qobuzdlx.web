@@ -229,6 +229,7 @@ impl Context<'_> {
             });
         }
 
+        self.reserve_transfer().await?;
         let partial_dir = partial_dir(self.settings);
         tokio::fs::create_dir_all(&partial_dir).await?;
         let temp = partial_dir.join(format!(
@@ -246,6 +247,28 @@ impl Context<'_> {
         let result = self.produce(request, &temp, wanted).await;
         let _ = tokio::fs::remove_file(&temp).await;
         self.watch_account(result)
+    }
+
+    async fn reserve_transfer(&self) -> Result<(), TrackError> {
+        let mut held = false;
+        while !self.cancel.is_cancelled() {
+            let Some(gate) = self.reporter.reserve_track() else {
+                if held {
+                    self.reporter.holding(None);
+                }
+                return Ok(());
+            };
+            held = true;
+            self.reporter.holding(Some(gate));
+            tokio::select! {
+                () = self.cancel.cancelled() => break,
+                () = tokio::time::sleep(gate.wait.min(Duration::from_secs(30))) => {}
+            }
+        }
+        if held {
+            self.reporter.holding(None);
+        }
+        Err(TrackError::Cancelled)
     }
 
     /// Keeps count of the tracks Qobuz refused one after the other. A file written says the account

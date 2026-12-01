@@ -66,6 +66,7 @@
 				break_after_albums: 10,
 				break_after_megabytes: 3000,
 				break_length: { min_ms: 120_000, max_ms: 300_000 },
+				tracks_per_hour: 60,
 				cooldown_ms: 60_000
 			}
 		},
@@ -79,6 +80,7 @@
 				break_after_albums: 6,
 				break_after_megabytes: 2000,
 				break_length: { min_ms: 180_000, max_ms: 480_000 },
+				tracks_per_hour: 50,
 				cooldown_ms: 120_000
 			}
 		},
@@ -92,6 +94,7 @@
 				break_after_albums: 4,
 				break_after_megabytes: 1000,
 				break_length: { min_ms: 300_000, max_ms: 900_000 },
+				tracks_per_hour: 40,
 				cooldown_ms: 300_000
 			}
 		}
@@ -114,6 +117,7 @@
 			mine.break_after_tracks === theirs.break_after_tracks &&
 			mine.break_after_albums === theirs.break_after_albums &&
 			mine.break_after_megabytes === theirs.break_after_megabytes &&
+			mine.tracks_per_hour === theirs.tracks_per_hour &&
 			mine.cooldown_ms === theirs.cooldown_ms
 		);
 	}
@@ -152,6 +156,15 @@
 			const parsed = Number.parseInt(text, 10);
 			// 0 is no limit
 			draft.rate_limit.max_speed_mb = Number.isFinite(parsed) ? Math.min(10_000, Math.max(0, parsed)) : 0;
+		}
+	};
+
+	const hourly = {
+		get value() {
+			return String(draft.rate_limit.tracks_per_hour ?? 60);
+		},
+		set value(text: string) {
+			draft.rate_limit.tracks_per_hour = Math.min(1000, Math.max(0, Number.parseInt(text, 10) || 0));
 		}
 	};
 
@@ -331,6 +344,16 @@
 
 	<div class="group">
 		<h3>{t('settings.rate.limits')}</h3>
+		<TextField
+			label={t('settings.rate.hourly.label')}
+			hint={t('settings.rate.hourly.hint')}
+			type="number"
+			inputmode="numeric"
+			min="0"
+			max="1000"
+			step="1"
+			bind:value={hourly.value}
+		/>
 		<TextField
 			label={t('settings.rate.speed.label')}
 			hint={t('settings.rate.speed.hint')}

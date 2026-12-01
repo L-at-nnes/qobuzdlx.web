@@ -461,6 +461,8 @@ export const en = {
 	'settings.rate.daily.usageUnlimited': '{used} GB used in the last 24 hours.',
 	'settings.rate.daily.reset': 'Quota starts freeing up at {time}.',
 	'settings.rate.daily.usageError': 'Usage is temporarily unavailable.',
+	'settings.rate.hourly.label': 'Tracks per hour',
+	'settings.rate.hourly.hint': 'Counts track downloads started in the last hour. Enter 0 for no hourly limit.',
 	'settings.rate.daily.label': 'Most written in 24 hours, in GB',
 	'settings.rate.daily.hint':
 		'In gigabytes, a gigabyte being a billion bytes. When the downloads of the last 24 hours reach it, the queue waits until enough of that time has gone by, then goes on by itself. 0 means no limit.',
@@ -508,6 +510,7 @@ export const en = {
 	'downloads.wait.between_albums': 'Waiting before the next album, until {time}.',
 	'downloads.wait.break': 'Taking a break, until {time}.',
 	'downloads.wait.rate_limited': 'Qobuz asked to slow down. Trying again at {time}.',
+	'downloads.wait.hourly_limit': 'Hourly track limit reached. Going on at {time}.',
 	'downloads.wait.daily_limit': 'The daily limit is reached. Going on at {time}.',
 	'downloads.wait.quiet_hours': 'Quiet hours. Going on at {time}.',
 	'downloads.wait.unreachable':
@@ -515,6 +518,7 @@ export const en = {
 	'log.resumeAt': 'Scheduled resume at {time}.',
 	'log.rate_limited': 'Qobuz asked to slow down: waiting {seconds} s, then trying again.',
 	'log.qobuz_unreachable': '{error}. Nothing is failed: trying again in {seconds} s.',
+	'log.hourly_limit_reached': 'Hourly track limit reached. Waiting {seconds} s.',
 	'log.daily_limit_reached':
 		'The daily limit is reached: waiting {seconds} s for enough of the day to go by.',
 	'log.quiet_hours_started': 'Quiet hours: nothing is downloaded for the next {seconds} s.',

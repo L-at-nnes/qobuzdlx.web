@@ -71,6 +71,11 @@ pub trait Reporter: Send + Sync {
     /// The item holds back for this reason, or no longer does.
     fn holding(&self, _gate: Option<super::progress::Gate>) {}
 
+    /// Admit a new transfer, or return the wait before trying again.
+    fn reserve_track(&self) -> Option<super::progress::Gate> {
+        None
+    }
+
     /// What has been achieved so far.
     fn outcome(&self, outcome: &Outcome);
 }

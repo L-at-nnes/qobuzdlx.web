@@ -474,6 +474,8 @@ export const fr: Record<Key, Message> = {
 	'settings.rate.daily.usageUnlimited': '{used} Go utilisés ces dernières 24 heures.',
 	'settings.rate.daily.reset': 'Le quota commence à se libérer le {time}.',
 	'settings.rate.daily.usageError': 'Le compteur est temporairement indisponible.',
+	'settings.rate.hourly.label': 'Pistes par heure',
+	'settings.rate.hourly.hint': 'Compte les téléchargements lancés durant la dernière heure. 0 désactive cette limite.',
 	'settings.rate.daily.label': 'Maximum écrit en 24 heures, en Go',
 	'settings.rate.daily.hint':
 		"En gigaoctets, un gigaoctet valant un milliard d'octets. Quand les téléchargements des dernières 24 heures l'atteignent, la file attend qu'assez de ce temps soit passé, puis repart toute seule. 0 veut dire sans limite.",
@@ -521,6 +523,7 @@ export const fr: Record<Key, Message> = {
 	'downloads.wait.between_albums': "Attente avant l'album suivant, jusqu'à {time}.",
 	'downloads.wait.break': "Pause en cours, jusqu'à {time}.",
 	'downloads.wait.rate_limited': 'Qobuz a demandé de ralentir. Nouvel essai à {time}.',
+	'downloads.wait.hourly_limit': 'Limite horaire de pistes atteinte. Reprise à {time}.',
 	'downloads.wait.daily_limit': 'La limite quotidienne est atteinte. Reprise à {time}.',
 	'downloads.wait.quiet_hours': 'Heures calmes. Reprise à {time}.',
 	'downloads.wait.unreachable':
@@ -529,6 +532,7 @@ export const fr: Record<Key, Message> = {
 	'log.rate_limited': 'Qobuz a demandé de ralentir : attente de {seconds} s, puis nouvel essai.',
 	'log.qobuz_unreachable':
 		"{error}. Rien n'est mis en échec : nouvel essai dans {seconds} s.",
+	'log.hourly_limit_reached': 'Limite horaire de pistes atteinte. Attente de {seconds} s.',
 	'log.daily_limit_reached':
 		"La limite quotidienne est atteinte : attente de {seconds} s, le temps qu'assez de la journée passe.",
 	'log.quiet_hours_started': 'Heures calmes : rien n\u2019est téléchargé pendant {seconds} s.',

@@ -126,6 +126,14 @@ impl Reporter for TrackReporter<'_> {
         self.base.track_transfer(self.index, update);
     }
 
+    fn reserve_track(&self) -> Option<super::progress::Gate> {
+        self.base.reserve_track()
+    }
+
+    fn holding(&self, gate: Option<super::progress::Gate>) {
+        self.base.holding(gate);
+    }
+
     fn track_saved(&self, saved: TrackSaved) {
         self.base.track_saved(saved);
     }
