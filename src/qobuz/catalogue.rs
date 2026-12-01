@@ -53,7 +53,12 @@ impl Client {
         let [limit, offset] = paging(offset, PAGE_SIZE);
         self.signed_in_get(
             "album/get",
-            &[("album_id", album_id.to_owned()), limit, offset],
+            &[
+                ("album_id", album_id.to_owned()),
+                ("extra", "tracks".to_owned()),
+                limit,
+                offset,
+            ],
         )
         .await
     }

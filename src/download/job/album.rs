@@ -52,11 +52,17 @@ impl Job {
             return Ok(());
         }
 
-        let folder = self.folder(Some(&album), None, None).await?;
         let tracks = album
             .tracks
             .as_ref()
             .map_or(&[][..], |page| page.items.as_slice());
+        if tracks.is_empty() && album.tracks_count > 0 {
+            return Err(JobError::Api(crate::qobuz::Error::Unexpected(format!(
+                "album {album_id}: Qobuz announced {} tracks but returned none",
+                album.tracks_count
+            ))));
+        }
+        let folder = self.folder(Some(&album), None, None).await?;
         // An album found whole on the disk has nothing to embed a picture in: going through a list
         // again costs the listing of each album, and nothing else
         let to_embed = self.has_a_track_to_fetch(&album, tracks, &folder);
