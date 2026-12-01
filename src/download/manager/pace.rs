@@ -49,7 +49,7 @@ mod tests {
         assert_eq!(pacer.reserve(at + Duration::from_secs(1), 2), None);
         assert_eq!(
             pacer.reserve(at + Duration::from_secs(2), 2),
-            Some(HOUR - Duration::from_secs(2))
+            Some(Duration::from_secs(3598))
         );
         assert_eq!(pacer.reserve(at + HOUR, 2), None);
         assert_eq!(pacer.reserve(at + HOUR, 0), None);

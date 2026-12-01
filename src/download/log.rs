@@ -466,17 +466,13 @@ impl Log {
             .unwrap_or_default();
         let mut text = format!("# QobuzDLX {version} - {date} - log detail: {detail:?}\n\n");
         for line in &self.lines {
-            if let Ok(date) = OffsetDateTime::from_unix_timestamp(line.at as i64)
-                && let Ok(date) = date.format(&Rfc3339)
-            {
+            if let Some(date) = utc_stamp(line.at) {
                 text.push_str(&date);
                 text.push(' ');
             }
             text.push_str(&line.event.to_string());
             if let Some(seconds) = line.event.wait_seconds()
-                && let Ok(resume) = i64::try_from(line.at.saturating_add(seconds))
-                && let Ok(resume) = OffsetDateTime::from_unix_timestamp(resume)
-                && let Ok(resume) = resume.format(&Rfc3339)
+                && let Some(resume) = utc_stamp(line.at.saturating_add(seconds))
             {
                 text.push_str(" Scheduled resume at ");
                 text.push_str(&resume);
@@ -486,6 +482,11 @@ impl Log {
         }
         text
     }
+}
+
+fn utc_stamp(unix: u64) -> Option<String> {
+    let stamp = OffsetDateTime::from_unix_timestamp(i64::try_from(unix).ok()?).ok()?;
+    stamp.format(&Rfc3339).ok()
 }
 
 #[cfg(test)]
@@ -618,10 +619,7 @@ mod tests {
         assert_eq!(lines.next(), Some(""));
         for line in log.lines() {
             let (at, text) = lines.next().unwrap().split_once(' ').unwrap();
-            let expected = OffsetDateTime::from_unix_timestamp(line.at as i64)
-                .unwrap()
-                .format(&Rfc3339)
-                .unwrap();
+            let expected = utc_stamp(line.at).unwrap();
             assert_eq!(at, expected);
             assert_eq!(text, line.event.to_string());
         }

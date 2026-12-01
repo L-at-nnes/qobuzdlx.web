@@ -488,7 +488,9 @@ impl QuietHours {
         let now = jiff::Timestamp::from_second(i64::try_from(now).ok()?).ok()?;
         let today = zone.to_datetime(now).date();
         let clock = |date: jiff::civil::Date, minutes: u16| {
-            date.at((minutes / 60) as i8, (minutes % 60) as i8, 0, 0)
+            let hour = i8::try_from(minutes / 60).ok()?;
+            let minute = i8::try_from(minutes % 60).ok()?;
+            Some(date.at(hour, minute, 0, 0))
         };
         let starts = [
             Some(today),
@@ -501,11 +503,11 @@ impl QuietHours {
                 day.checked_add(jiff::Span::new().days(1)).ok()?
             };
             let from = zone
-                .to_ambiguous_timestamp(clock(day, self.from_minute))
+                .to_ambiguous_timestamp(clock(day, self.from_minute)?)
                 .compatible()
                 .ok()?;
             let to = zone
-                .to_ambiguous_timestamp(clock(end_day, self.to_minute))
+                .to_ambiguous_timestamp(clock(end_day, self.to_minute)?)
                 .later()
                 .ok()?;
             if (from..to).contains(&now) {

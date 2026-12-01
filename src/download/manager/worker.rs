@@ -183,15 +183,12 @@ impl Inner {
                 Some((ItemStatus::Cancelled, None))
             }
             // Waiting does not change that: the queue stops, and says so to those who are not looking
-            Err(JobError::Blocked(reason)) => {
-                self.halt(Halt::Blocked);
-                self.log_at(LogEvent::Error { message: reason }, detail);
-                None
-            }
-            // Several tracks in a row refused: the account cannot download. The item waits, nothing
-            // failed, and the queue stops until the account changes or the user goes on
-            Err(error @ JobError::AppSignatureRejected(_)) => {
-                self.halt(Halt::AppSignatureRejected);
+            Err(error @ (JobError::Blocked(_) | JobError::AppSignatureRejected(_))) => {
+                self.halt(if matches!(error, JobError::Blocked(_)) {
+                    Halt::Blocked
+                } else {
+                    Halt::AppSignatureRejected
+                });
                 self.log_at(
                     LogEvent::Error {
                         message: error.to_string(),
@@ -200,6 +197,7 @@ impl Inner {
                 );
                 None
             }
+            // Several tracks in a row were refused: the account cannot download.
             Err(JobError::SubscriptionLapsed) => {
                 self.halt(Halt::SubscriptionLapsed);
                 None
