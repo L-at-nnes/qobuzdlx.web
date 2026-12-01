@@ -41,9 +41,6 @@ pub(super) async fn run(inner: Arc<Inner>) {
             // The permit is kept if nobody waits: a wake-up is never lost
             () = inner.wake.notified() => {}
         }
-        // Whoever woke the worker wants it to try again, with room made or not. A user's pause is
-        // lifted by the user alone
-        inner.take_halted();
         inner.clear_halt(Halt::SignedOut);
 
         // Drained until nothing is left: a wake-up says there is work, not how much
