@@ -6,7 +6,7 @@ use qobuzdlx::access::{AccessStore, Gate, Tokens};
 use qobuzdlx::config::RuntimeConfig;
 use qobuzdlx::download::{Manager, ManagerConfig, Tuning};
 use qobuzdlx::extensions::{self, Extensions};
-use qobuzdlx::qobuz::{Client, Restored, Sessions};
+use qobuzdlx::qobuz::{Client, ClientConfig, Restored, Sessions};
 use qobuzdlx::settings::SettingsStore;
 use qobuzdlx::web::{self, AppState, Shared};
 use tokio::net::TcpListener;
@@ -61,7 +61,8 @@ async fn run() -> anyhow::Result<()> {
     std::fs::create_dir_all(&config.config_dir)?;
     tracing::info!(version = VERSION, bind = %config.bind, "starting QobuzDLX");
 
-    let client = Client::production();
+    let http = Client::http_transport()?;
+    let client = Client::with_http(ClientConfig::default(), http.clone());
     let settings = SettingsStore::open(&config.config_dir, &config.default_downloads_dir);
     let access = AccessStore::open(&config.config_dir, config.access_password.as_deref())?;
     if !access.is_protected() {
@@ -78,17 +79,11 @@ async fn run() -> anyhow::Result<()> {
     let loaded = extensions::load_dir(&config.extensions_dir);
     let extensions = Extensions::start(loaded.extensions, loaded.problems);
 
-    // No overall timeout: a 24-bit album takes as long as it takes. A connection that goes silent
-    // is given up by the transfer itself.
-    let cdn = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(15))
-        .user_agent(format!("QobuzDLX/{VERSION}"))
-        .build()?;
     let downloads = Manager::start(ManagerConfig {
         client: client.clone(),
         settings: settings.clone(),
         config_dir: config.config_dir.clone(),
-        http: cdn,
+        http,
         stall_timeout: STALL_TIMEOUT,
         tuning: Tuning::default(),
         extensions: extensions.clone(),

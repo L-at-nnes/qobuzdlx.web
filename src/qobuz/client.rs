@@ -12,7 +12,7 @@ use super::{Error, Session, SessionEvent};
 /// Result of a call to Qobuz.
 pub type Result<T> = std::result::Result<T, Error>;
 
-const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+const USER_AGENT: &str = "QobuzDLX";
 
 /// Catalogue calls answer in well under a second and the largest transfer is a few megabytes of
 /// JavaScript: a longer wait only means Qobuz stopped answering.
@@ -89,12 +89,21 @@ impl Client {
     /// Panics when the TLS backend cannot be initialised, which cannot be recovered from.
     #[must_use]
     pub fn new(config: ClientConfig) -> Self {
-        let http = reqwest::Client::builder()
+        let http = Self::http_transport().expect("the TLS backend failed to initialise");
+        Self::with_http(config, http)
+    }
+
+    /// A shared HTTP connection pool for API calls and file transfers. Each consumer controls
+    /// its own request or transfer timeout.
+    pub fn http_transport() -> reqwest::Result<reqwest::Client> {
+        reqwest::Client::builder()
             .user_agent(USER_AGENT)
-            .timeout(REQUEST_TIMEOUT)
-            .gzip(true)
+            .connect_timeout(Duration::from_secs(15))
             .build()
-            .expect("the TLS backend failed to initialise");
+    }
+
+    #[must_use]
+    pub fn with_http(config: ClientConfig, http: reqwest::Client) -> Self {
         let (events, _) = broadcast::channel(16);
 
         Self {
@@ -258,6 +267,7 @@ impl Client {
             .inner
             .http
             .post(url)
+            .timeout(REQUEST_TIMEOUT)
             .header("X-App-Id", app_id)
             .form(&[("app_id", app_id), ("email", email), ("password", password)])
             .send()
@@ -342,7 +352,12 @@ impl Client {
         params: &[(&str, String)],
         auth: Auth<'_>,
     ) -> reqwest::RequestBuilder {
-        let request = self.inner.http.get(url).query(params);
+        let request = self
+            .inner
+            .http
+            .get(url)
+            .timeout(REQUEST_TIMEOUT)
+            .query(params);
 
         // Identification goes in the headers and in the query, as the web player does it
         match auth {
@@ -362,6 +377,7 @@ impl Client {
             .inner
             .http
             .get(format!("{}{path}", self.inner.config.web_base))
+            .timeout(REQUEST_TIMEOUT)
             .send()
             .await?;
         Self::successful_body(path, response).await
