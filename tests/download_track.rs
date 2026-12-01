@@ -469,6 +469,38 @@ async fn a_cancelled_download_leaves_no_partial_file() {
 }
 
 #[tokio::test]
+async fn a_saved_partial_download_continues_at_its_last_byte() {
+    let rig = Rig::new().await;
+    let full = flac_bytes();
+    rig.serve(full.clone());
+    let directory = qobuzdlx::download::partial_dir(&rig.settings);
+    std::fs::create_dir_all(&directory).unwrap();
+    let length = full.len();
+    let split = length / 2;
+    std::fs::write(
+        directory.join("qbdlx_downloading-42-6.flac"),
+        &full[..split],
+    )
+    .unwrap();
+    rig.server.on("/cdn/file", move |call| {
+        assert_eq!(
+            call.headers.get("range").unwrap(),
+            &format!("bytes={split}-")
+        );
+        Reply::bytes(full[split..].to_vec())
+            .with_status(206)
+            .with_header(
+                "content-range",
+                format!("bytes {split}-{}/{length}", length - 1),
+            )
+    });
+
+    assert!(rig.download().await.unwrap().path.exists());
+    assert_eq!(rig.server.count("/cdn/file"), 1);
+    assert_eq!(rig.partial_files(), 0);
+}
+
+#[tokio::test]
 async fn a_failure_after_the_download_still_removes_the_partial_file() {
     let mut rig = Rig::new().await;
     // Not audio at all: the check is off, so only the tagging notices

@@ -181,9 +181,9 @@ impl Manager {
     /// within a Tokio runtime.
     #[must_use]
     pub fn start(config: ManagerConfig) -> Self {
-        purge_partial_files(&partial_dir(&config.settings.get()));
+        purge_partial_files(&partial_dir(&config.settings.get()), true);
         // Where earlier versions kept them
-        purge_partial_files(&config.config_dir.join("qbdlx-temp"));
+        purge_partial_files(&config.config_dir.join("qbdlx-temp"), false);
 
         let store = QueueStore::new(&config.config_dir);
         let queue = store.load();
@@ -626,14 +626,28 @@ impl Inner {
     }
 }
 
-/// Partial files left by a process that was killed mid-download. Nothing runs yet at start, so
-/// everything with our prefix is stale.
-fn purge_partial_files(directory: &std::path::Path) {
+/// Drop old partials and the legacy names that did not record the stream format.
+fn purge_partial_files(directory: &std::path::Path, can_resume: bool) {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
     };
     for entry in entries.flatten() {
-        if entry.file_name().to_string_lossy().starts_with(TEMP_PREFIX) {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let Some(rest) = name.strip_prefix(TEMP_PREFIX) else {
+            continue;
+        };
+        let fresh = can_resume
+            && rest.contains('-')
+            && entry
+                .metadata()
+                .and_then(|metadata| metadata.modified())
+                .is_ok_and(|modified| {
+                    modified
+                        .elapsed()
+                        .is_ok_and(|age| age < Duration::from_secs(7 * 86_400))
+                });
+        if !fresh {
             let _ = std::fs::remove_file(entry.path());
         }
     }

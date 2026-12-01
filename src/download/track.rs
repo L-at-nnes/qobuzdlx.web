@@ -188,6 +188,7 @@ fn saved(request: &TrackRequest<'_>, path: &Path, quality: String) -> TrackSaved
 
 /// A track received in full.
 struct Received {
+    path: PathBuf,
     quality: String,
     transfer: Transfer,
 }
@@ -221,20 +222,12 @@ impl Context<'_> {
         self.reserve_transfer().await?;
         let partial_dir = partial_dir(self.settings);
         tokio::fs::create_dir_all(&partial_dir).await?;
-        let temp = partial_dir.join(format!(
-            "{TEMP_PREFIX}{}{}",
-            request.track.id,
-            self.settings.download.quality.extension()
-        ));
         self.reporter.log(LogEvent::DownloadingTrack {
             number: request.track.track_number,
             title: track_title(request.track),
         });
 
-        // Whatever happens, cancellation, a tagging error or a failed move included, the partial
-        // file must not stay behind
-        let result = self.produce(request, &temp, wanted).await;
-        let _ = tokio::fs::remove_file(&temp).await;
+        let result = self.produce(request, &partial_dir, wanted).await;
         self.watch_account(result)
     }
 
@@ -281,26 +274,34 @@ impl Context<'_> {
     async fn produce(
         &self,
         request: &TrackRequest<'_>,
-        temp: &Path,
+        partial_dir: &Path,
         wanted: PathBuf,
     ) -> Result<TrackResult, TrackError> {
         let settings = self.settings;
-        let received = self.receive_with_fallback(request.track, temp).await?;
+        let received = self
+            .receive_with_fallback(request.track, partial_dir)
+            .await?;
+        let temp = &received.path;
+        let result = async {
+            if settings.advanced.fix_md5 && settings.download.quality.is_flac() {
+                self.fix_md5(temp).await;
+            }
 
-        if settings.advanced.fix_md5 && settings.download.quality.is_flac() {
-            self.fix_md5(temp).await;
+            let values = tagging::build(
+                &settings.tags,
+                settings.naming.merge_artists,
+                request.album,
+                request.track,
+            );
+            let cover = request.cover.filter(|_| settings.tags.cover);
+            self.tag(temp, values, cover).await?;
+            place(temp, wanted, settings.advanced.duplicates)
+                .await
+                .map_err(TrackError::Io)
         }
-
-        let values = tagging::build(
-            &settings.tags,
-            settings.naming.merge_artists,
-            request.album,
-            request.track,
-        );
-        let cover = request.cover.filter(|_| settings.tags.cover);
-        self.tag(temp, values, cover).await?;
-
-        let target = place(temp, wanted, settings.advanced.duplicates).await?;
+        .await;
+        let _ = tokio::fs::remove_file(temp).await;
+        let target = result?;
 
         self.reporter.log(LogEvent::TrackTransfer {
             quality: received.quality.clone(),
@@ -325,7 +326,7 @@ impl Context<'_> {
     async fn receive_with_fallback(
         &self,
         track: &Track,
-        temp: &Path,
+        partial_dir: &Path,
     ) -> Result<Received, TrackError> {
         let requested = self.settings.download.quality;
         let attempts = self.env.tuning.attempts_per_quality;
@@ -344,7 +345,7 @@ impl Context<'_> {
             let mut attempt = 0;
             loop {
                 attempt += 1;
-                match self.receive(track, quality, temp).await {
+                match self.receive(track, quality, partial_dir).await {
                     Ok(Some(received)) => {
                         if quality != requested {
                             self.reporter.log(LogEvent::QualityLowered {
@@ -363,7 +364,6 @@ impl Context<'_> {
                             quality: label.to_owned(),
                             error: error.to_string(),
                         });
-                        let _ = tokio::fs::remove_file(temp).await;
                         // Asking again changes nothing: the next quality down may exist
                         if error.means_no_such_quality() {
                             missing = Some(error);
@@ -400,21 +400,29 @@ impl Context<'_> {
         &self,
         track: &Track,
         quality: Quality,
-        temp: &Path,
+        partial_dir: &Path,
     ) -> Result<Option<Received>, TrackError> {
-        let mut renewed = false;
-        let (stream, transfer) = loop {
+        let mut refused = None;
+        let (stream, transfer, temp) = loop {
             let stream = self
                 .env
                 .client
                 .stream_url(track.id, quality.format_id())
-                .await?;
-            let Some(url) = stream.url.as_deref().filter(|url| !url.is_empty()) else {
-                if renewed {
+                .await;
+            let stream = match stream {
+                Err(error)
+                    if error.status() == Some(StatusCode::NOT_FOUND) && refused.is_some() =>
+                {
                     return Err(qobuz::Error::Blocked {
-                        status: StatusCode::FORBIDDEN,
+                        status: refused.unwrap(),
                     }
                     .into());
+                }
+                result => result?,
+            };
+            let Some(url) = stream.url.as_deref().filter(|url| !url.is_empty()) else {
+                if let Some(status) = refused {
+                    return Err(qobuz::Error::Blocked { status }.into());
                 }
                 return Ok(None);
             };
@@ -422,22 +430,32 @@ impl Context<'_> {
                 self.reporter.log(LogEvent::PreviewOnly);
                 return Err(TrackError::PreviewOnly);
             }
+            let format = if stream.format_id == 0 {
+                quality.format_id()
+            } else {
+                stream.format_id
+            };
+            let temp = partial_dir.join(format!(
+                "{TEMP_PREFIX}{}-{format}{}",
+                track.id,
+                quality.extension()
+            ));
             let transfer = self
                 .env
                 .fetcher
-                .to_file(url, temp, self.cancel, |update| {
+                .resume_file(url, &temp, self.cancel, |update| {
                     self.reporter.transfer(update);
                 })
                 .await;
             match transfer {
-                Ok(transfer) => break (stream, transfer),
+                Ok(transfer) => break (stream, transfer, temp),
                 Err(TransferError::Status(
                     status @ (StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN),
                 )) => {
-                    if renewed {
+                    if refused.is_some() {
                         return Err(qobuz::Error::Blocked { status }.into());
                     }
-                    renewed = true;
+                    refused = Some(status);
                 }
                 Err(TransferError::Cancelled) => return Err(TrackError::Cancelled),
                 Err(other) => return Err(TrackError::Transfer(other)),
@@ -445,13 +463,19 @@ impl Context<'_> {
         };
 
         if self.settings.advanced.verify_integrity && quality.is_flac() {
-            let checked = temp.to_path_buf();
-            blocking(move || verify::verify_flac(&checked))
-                .await?
-                .map_err(TrackError::Damaged)?;
+            let checked = temp.clone();
+            let verified = blocking(move || verify::verify_flac(&checked))
+                .await
+                .map_err(TrackError::Io)
+                .and_then(|result| result.map_err(TrackError::Damaged));
+            if let Err(error) = verified {
+                let _ = tokio::fs::remove_file(&temp).await;
+                return Err(error);
+            }
         }
 
         Ok(Some(Received {
+            path: temp,
             quality: describe_stream(&stream, quality),
             transfer,
         }))

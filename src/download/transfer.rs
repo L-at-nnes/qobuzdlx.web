@@ -163,9 +163,41 @@ impl Fetcher {
         cancel: &CancellationToken,
         mut report: impl FnMut(Update) + Send,
     ) -> Result<Transfer, Error> {
-        let result = self.receive(url, path, cancel, &mut report).await;
+        let file = tokio::fs::File::create(path).await?;
+        let result = self.receive(url, file, 0, cancel, &mut report).await;
         if result.is_err() {
             let _ = tokio::fs::remove_file(path).await;
+        }
+        result
+    }
+
+    /// Start at the on-disk length and keep those bytes if the queue interrupts the transfer.
+    pub(super) async fn resume_file(
+        &self,
+        url: &str,
+        path: &Path,
+        cancel: &CancellationToken,
+        mut report: impl FnMut(Update) + Send,
+    ) -> Result<Transfer, Error> {
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let mut file = tokio::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)
+            .await?;
+        let received = file.seek(SeekFrom::End(0)).await?;
+        let result = self.receive(url, file, received, cancel, &mut report).await;
+        if let Err(error) = &result {
+            let preserve = matches!(error, Error::Cancelled)
+                && tokio::fs::metadata(path)
+                    .await
+                    .is_ok_and(|file| file.len() > 0);
+            if !preserve {
+                let _ = tokio::fs::remove_file(path).await;
+            }
         }
         result
     }
@@ -173,14 +205,15 @@ impl Fetcher {
     async fn receive(
         &self,
         url: &str,
-        path: &Path,
+        file: tokio::fs::File,
+        received: u64,
         cancel: &CancellationToken,
         report: &mut (impl FnMut(Update) + Send),
     ) -> Result<Transfer, Error> {
         let now = Instant::now();
         let mut receiving = Receiving {
-            file: tokio::fs::File::create(path).await?,
-            received: 0,
+            file,
+            received,
             total: None,
             started: now,
             last_report: now,
@@ -189,9 +222,21 @@ impl Fetcher {
         let mut barren = 0;
         loop {
             let before = receiving.received;
-            match self.connection(url, &mut receiving, cancel, report).await? {
-                Ended::Complete => break,
-                Ended::Cut(error) => {
+            let ended = self.connection(url, &mut receiving, cancel, report).await;
+            if matches!(ended, Err(Error::Cancelled)) {
+                receiving.file.flush().await?;
+            }
+            match ended {
+                Err(Error::Status(StatusCode::RANGE_NOT_SATISFIABLE)) if before > 0 => {
+                    receiving.file.set_len(0).await?;
+                    receiving.file.seek(SeekFrom::Start(0)).await?;
+                    receiving.received = 0;
+                    receiving.total = None;
+                    barren = 0;
+                }
+                Err(error) => return Err(error),
+                Ok(Ended::Complete) => break,
+                Ok(Ended::Cut(error)) => {
                     barren = if receiving.received > before {
                         0
                     } else {
@@ -244,7 +289,15 @@ impl Fetcher {
         let status = response.status();
         if !status.is_success() {
             // A first request refused is the end of it; a later one is one more connection lost
-            return if resuming {
+            return if resuming
+                && !matches!(
+                    status,
+                    StatusCode::UNAUTHORIZED
+                        | StatusCode::FORBIDDEN
+                        | StatusCode::NOT_FOUND
+                        | StatusCode::GONE
+                        | StatusCode::RANGE_NOT_SATISFIABLE
+                ) {
                 Ok(Ended::Cut(Error::Status(status)))
             } else {
                 Err(Error::Status(status))

@@ -1771,7 +1771,7 @@ async fn a_restored_queue_is_resumed_once_signed_in() {
 }
 
 #[tokio::test]
-async fn partial_files_of_a_killed_run_are_removed_at_start() {
+async fn startup_keeps_only_recent_partials_with_a_stream_format() {
     let rig = Rig::new().await;
     // Next to the music, and where earlier versions kept them
     let folders = [
@@ -1781,13 +1781,20 @@ async fn partial_files_of_a_killed_run_are_removed_at_start() {
     for folder in &folders {
         std::fs::create_dir_all(folder).unwrap();
         std::fs::write(folder.join("qbdlx_downloading-42.flac"), b"half").unwrap();
+        std::fs::write(folder.join("qbdlx_downloading-42-6.flac"), b"half").unwrap();
+        let old = std::fs::File::create(folder.join("qbdlx_downloading-43-6.flac")).unwrap();
+        old.set_modified(std::time::SystemTime::now() - Duration::from_secs(8 * 86_400))
+            .unwrap();
         std::fs::write(folder.join("keep-me.txt"), b"not ours").unwrap();
     }
 
     let _manager = rig.start();
 
+    assert!(folders[0].join("qbdlx_downloading-42-6.flac").exists());
+    assert!(!folders[1].join("qbdlx_downloading-42-6.flac").exists());
     for folder in &folders {
         assert!(!folder.join("qbdlx_downloading-42.flac").exists());
+        assert!(!folder.join("qbdlx_downloading-43-6.flac").exists());
         assert!(folder.join("keep-me.txt").exists());
     }
 }
