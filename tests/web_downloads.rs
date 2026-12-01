@@ -335,6 +335,39 @@ async fn the_log_tells_what_happened_as_events_the_interface_can_translate() {
 }
 
 #[tokio::test]
+async fn daily_usage_reports_the_written_bytes_and_the_next_expiration() {
+    let app = TestApp::start().await;
+    add_one(&app);
+    app.state
+        .settings
+        .update(|settings| settings.rate_limit.daily_limit_gb = 2)
+        .unwrap();
+    let browser = app.browser();
+    let endpoint = "/api/downloads/usage";
+    assert_eq!(
+        browser.get(endpoint).await.json(),
+        json!({
+            "used_bytes": 0, "limit_bytes": 2_000_000_000_u64, "next_reset_at": null
+        })
+    );
+    browser
+        .post(
+            "/api/downloads",
+            json!({ "items": [{ "url": album_url("alb") }] }),
+        )
+        .await;
+    finished(&browser).await;
+
+    let answer = browser.get(endpoint).await.json();
+    let queue = queue_of(&browser).await;
+    assert_eq!(answer["used_bytes"], queue[0]["bytes"]);
+    assert!(answer["used_bytes"].as_u64().unwrap() > 0);
+    let finish = queue[0]["finished_at"].as_u64().unwrap();
+    let next = answer["next_reset_at"].as_u64().unwrap();
+    assert!((finish + 86_395..=finish + 86_400).contains(&next));
+}
+
+#[tokio::test]
 async fn the_log_is_exported_as_an_english_text_file() {
     let app = TestApp::start().await;
     add_one(&app);

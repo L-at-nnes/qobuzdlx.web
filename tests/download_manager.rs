@@ -1091,6 +1091,35 @@ async fn a_long_break_is_also_due_when_enough_tracks_were_written() {
 }
 
 #[tokio::test]
+async fn the_hourly_cap_holds_the_next_transfer_even_with_parallel_slots() {
+    let rig = Rig::new().await;
+    rig.catalogue
+        .add_album("one", "One", "Artist", &KIND_OF_BLUE);
+    pace(&rig, |limits| limits.tracks_per_hour = 1);
+    let manager = rig.start();
+    let url = album_url("one");
+    manager.enqueue(&url, Display::default()).unwrap();
+
+    eventually("hourly limit", || {
+        waiting_for(&manager) == Some(WaitReason::HourlyLimit)
+            && item_of(&manager, &url).downloaded == 1
+    })
+    .await;
+    assert_eq!(rig.catalogue.server.count("/api/track/getFileUrl"), 1);
+    manager.pause();
+    eventually("paused queue", || {
+        manager.progress().halt == Some(Halt::Paused)
+    })
+    .await;
+    manager.resume();
+    eventually("hourly limit after resume", || {
+        waiting_for(&manager) == Some(WaitReason::HourlyLimit)
+    })
+    .await;
+    assert_eq!(rig.catalogue.server.count("/api/track/getFileUrl"), 1);
+}
+
+#[tokio::test]
 async fn a_track_limit_stops_the_next_track_of_the_same_album() {
     let rig = Rig::new().await;
     rig.catalogue
