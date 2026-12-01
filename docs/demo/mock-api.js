@@ -200,8 +200,9 @@ async (page) => {
 	// ─── The queue: thousands of links, as an imported list leaves it ───
 	const TOTAL = 2400;
 	const FINISHED = 168;
+	let imported = 0;
 	/** How many items have ended: a queue that waits or rests has hardly begun. */
-	const finishedIn = (scene) => (scene === 'queue' ? FINISHED : 5);
+	const finishedIn = (scene) => (scene === 'queue' ? FINISHED : scene === 'short' ? 3 : scene === 'empty' ? 0 : 5);
 	const now = () => Math.floor(Date.now() / 1000);
 
 	const queue = (scene) => {
@@ -211,13 +212,13 @@ async (page) => {
 			const round = catalogue.map((_, index) => index).sort(() => draw() - 0.5);
 			order.push(...round);
 		}
-		const empty = scene === 'empty';
+		const size = scene === 'empty' ? imported : scene === 'short' ? 15 : TOTAL;
 		const done = finishedIn(scene);
-		const running = scene === 'queue' ? FINISHED : -1;
+		const running = scene === 'queue' || scene === 'short' ? done : -1;
 		const items = [];
 		// Finished albums took what their tracks needed, so that the estimate has something to learn from
 		let clock = now() - 5400;
-		for (let index = 0; index < (empty ? 0 : TOTAL); index++) {
+		for (let index = 0; index < size; index++) {
 			const album = catalogue[order[index]];
 			const status = index < done ? 'completed' : index === running ? 'running' : 'pending';
 			const failed = status === 'completed' && index % 41 === 7;
@@ -238,7 +239,9 @@ async (page) => {
 				started_at: status === 'pending' ? null : startedAt,
 				finished_at: status === 'completed' || failed ? startedAt + took : null,
 				downloaded: status === 'completed' && !failed ? album.tracks_count : status === 'running' ? 7 : 0,
-				skipped: 0,
+				skipped: status === 'completed' && index === done - 1 ? 3 : 0,
+				already_there: status === 'completed' && index === done - 1 ? 2 : 0,
+				unavailable: status === 'completed' && index === done - 1 ? 1 : 0,
 				bytes: status === 'completed' && !failed ? album.tracks_count * (album.bit_depth === 24 ? 41_000_000 : 29_000_000) : 0,
 				failures: [],
 				left_out: 0
@@ -261,7 +264,7 @@ async (page) => {
 		if (scene === 'rate_limited') return { ...idle, wait: { reason: 'rate_limited', until: now() + 118 } };
 		if (scene === 'paused') return { ...idle, halt: 'paused' };
 		if (scene === 'empty') return idle;
-		const current = queue(scene)[FINISHED];
+		const current = queue(scene)[finishedIn(scene)];
 		const shown = catalogue.find((entry) => entry.id === current.ref_id);
 		return {
 			...idle,
@@ -278,7 +281,7 @@ async (page) => {
 				quality: shown.bit_depth === 24 ? `FLAC ${shown.bit_depth}-bit/${shown.sampling_rate} kHz` : 'FLAC 16-bit/44.1 kHz',
 				cover: shown.thumbnail
 			},
-			tracks: TRACKS.slice(0, 3).map((title, index) => ({
+			tracks: TRACKS.slice(0, 2).map((title, index) => ({
 				title,
 				index: 8 + index,
 				total: shown.tracks_count,
@@ -290,7 +293,11 @@ async (page) => {
 
 	const log = () => {
 		const lines = [];
-		const add = (event, fields = {}, level = 'normal') => lines.push({ seq: lines.length + 1, level, event, ...fields });
+		let at = now() - 1800;
+		const add = (event, fields = {}, level = 'normal') => {
+			lines.push({ seq: lines.length + 1, at, level, event, ...fields });
+			at += fields.seconds ?? (event === 'downloading_track' ? 26 : 1);
+		};
 		for (let album = 0; album < 5; album++) {
 			const item = catalogue[(album * 7) % catalogue.length];
 			add('item_started', { label: item.title });
@@ -300,9 +307,9 @@ async (page) => {
 				add('track_transfer', { quality: 'FLAC 24-bit/96 kHz', megabytes: 118.4 + number * 17.2, megabytes_per_second: 3.9 + number / 10 });
 				add('done');
 			}
-			add('item_summary', { downloaded: 3, already_there: 0, unavailable: 0, failed: 0 });
+			add('item_summary', { downloaded: 3, already_there: album === 4 ? 2 : 0, unavailable: album === 4 ? 1 : 0, failed: 0 });
 			add('complete');
-			if (album === 2) add('break_started', { seconds: 187 });
+			if (album === 2) add('break_started', { seconds: 187, condition: 'tracks' });
 			else add('between_albums', { seconds: 4 + album * 3 }, 'detailed');
 		}
 		add('rate_limited', { seconds: 118 }, 'errors');
@@ -369,6 +376,13 @@ async (page) => {
 		if (path === '/api/downloads' && method === 'GET') {
 			return json(route, { ...view(scene, url), progress: progress(scene) });
 		}
+		if (path === '/api/downloads/usage' && method === 'GET') {
+			return json(route, {
+				used_bytes: 18_360_000_000,
+				limit_bytes: 25_000_000_000,
+				next_reset_at: now() + 3800
+			});
+		}
 		if (path === '/api/downloads/states' && method === 'POST') {
 			// Every album of the demo is in the queue
 			const asked = JSON.parse(route.request().postData() ?? '{}').urls ?? [];
@@ -377,18 +391,41 @@ async (page) => {
 		}
 		if (path === '/api/downloads/events') {
 			const body =
-				`retry: 3600000\n\nevent: queue\ndata: ${JSON.stringify(view(scene, url))}\n\n` +
+				`retry: ${scene === 'empty' ? 250 : 3600000}\n\nevent: queue\ndata: ${JSON.stringify(view(scene, url))}\n\n` +
 				`event: progress\ndata: ${JSON.stringify(progress(scene))}\n\n`;
 			return route.fulfill({ status: 200, contentType: 'text/event-stream', body });
 		}
 		if (path === '/api/log' && method === 'GET') return json(route, log());
 		if (path === '/api/search/albums') return json(route, results(url));
+		const trackList = /^\/api\/albums\/([^/]+)\/tracks$/.exec(path);
+		if (trackList) {
+			const album = catalogue.find((entry) => entry.id === trackList[1]);
+			if (!album) return json(route, []);
+			return json(route, TRACKS.map((title, index) => ({
+				id: index + 1,
+				url: `https://play.qobuz.com/track/${index + 1}`,
+				title,
+				version: null,
+				number: index + 1,
+				disc: 1,
+				artist: album.artist,
+				album,
+				duration: [455, 581, 299, 615, 550][index],
+				bit_depth: album.bit_depth,
+				sampling_rate: album.sampling_rate,
+				parental_warning: false
+			})));
+		}
 		if (path.startsWith('/api/search/')) return json(route, { total: 0, offset: 0, items: [] });
 
 		// The settings, the import and the rest are the real server's
 		// (it refuses a request that says it comes from another address, as this page does)
 		const { origin, referer, ...headers } = route.request().headers();
 		const answer = await route.fetch({ url: REAL + path + url.search, headers });
+		if (path === '/api/downloads/import' && answer.ok()) {
+			const counts = await answer.json();
+			imported += counts.added + counts.requeued;
+		}
 		return route.fulfill({ response: answer });
 	});
 
