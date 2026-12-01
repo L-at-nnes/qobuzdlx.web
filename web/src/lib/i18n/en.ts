@@ -412,8 +412,7 @@ export const en = {
 	'log_detail.detailed': 'Detailed',
 
 	'settings.rate': 'Anti rate-limit',
-	'settings.rate.lead':
-		'Qobuz does not publish how many requests it accepts, and no limit has been measured here. Waiting between requests, as a person browsing would, is the best protection a long queue has against being slowed down or refused. Each wait is drawn at random between the two values you give.',
+	'settings.rate.lead': 'Set the pace of the queue and how long it should wait when limits are reached.',
 	'settings.rate.profiles': 'Starting points',
 	'settings.rate.profile.light': 'Light',
 	'settings.rate.profile.light.scope': 'A few albums',
@@ -422,9 +421,8 @@ export const en = {
 	'settings.rate.profile.patient': 'Patient',
 	'settings.rate.profile.patient.scope': 'Thousands of links',
 	'settings.rate.profile.figures': 'Break every {albums} albums, {from} to {to} min',
-	'settings.rate.profiles.hint':
-		'Each fills in the values below and the number of tracks downloaded at once. They are cautious guesses, not measured limits: if Qobuz still slows down, move to the next one.',
-	'settings.rate.custom': 'Custom values. A starting point above replaces all of them.',
+	'settings.rate.profiles.hint': 'A starting point sets the waits, breaks, hourly track limit and number of simultaneous downloads.',
+	'settings.rate.custom': 'Custom pace.',
 	'settings.rate.waits': 'Short waits',
 	'settings.rate.tracks': 'Before each track',
 	'settings.rate.tracks.hint':
@@ -433,8 +431,7 @@ export const en = {
 	'settings.rate.albums.hint':
 		'Between two items of the queue, and between two albums of an artist or a label. After an item that found everything already downloaded, only the shortest value is waited.',
 	'settings.rate.break': 'Long break',
-	'settings.rate.break.lead':
-		'As soon as one of these is reached since the last break, the queue rests for a while, as someone leaving the computer would, then the count starts again. The break comes between two albums, never in the middle of one. A condition that is switched off is not used.',
+	'settings.rate.break.lead': 'When a threshold is reached, active tracks finish and the queue waits before starting another. The counters start over after the break.',
 	'settings.rate.break.tracks': 'Tracks downloaded',
 	'settings.rate.break.tracks.hint': 'Files written. A track already on the disk does not count.',
 	'settings.rate.break.albums': 'Albums downloaded',
@@ -452,11 +449,10 @@ export const en = {
 	'settings.rate.sum.gigabytes': '{size} GB',
 	'settings.rate.sum.or': ', or ',
 	'settings.rate.sum.some': 'A break of {from} to {to} min is taken after {conditions}, whichever comes first.',
-	'settings.rate.sum.none': 'No long break: only the short waits and the wait after a refusal apply.',
-	'settings.rate.limits': 'Speed and volume',
+	'settings.rate.sum.none': 'No long break scheduled.',
+	'settings.rate.limits': 'Download limits',
 	'settings.rate.speed.label': 'Highest speed, in MB/s',
-	'settings.rate.speed.hint':
-		'What all the tracks downloading at once receive together, a megabyte being a million bytes. 0 means no limit. A lower speed also keeps a fast connection from emptying a server in bursts.',
+	'settings.rate.speed.hint': 'Shared across active downloads. 0 means unlimited.',
 	'settings.rate.daily.usage': '{used} of {limit} GB used in the last 24 hours.',
 	'settings.rate.daily.usageUnlimited': '{used} GB used in the last 24 hours.',
 	'settings.rate.daily.reset': 'Quota starts freeing up at {time}.',
@@ -472,12 +468,10 @@ export const en = {
 		'The queue waits for the end of the hours, then goes on by itself. A track already being downloaded is finished first.',
 	'settings.rate.quiet.from': 'From',
 	'settings.rate.quiet.to': 'Until',
-	'settings.rate.quiet.zone':
-		'Hours of the time zone of this browser, UTC{offset}. After a change of time (summer or winter), save the settings again.',
+	'settings.rate.quiet.zone': 'Time zone for this schedule: {offset}.',
 	'settings.rate.refused': 'When Qobuz refuses',
 	'settings.rate.cooldown': 'Wait after "too many requests", in seconds',
-	'settings.rate.cooldown.hint':
-		'When Qobuz answers that it received too many requests, the item goes back to the queue, which waits this long, then tries again by itself. The wait doubles each time it happens again, up to 64 times its value, and never beyond an hour.',
+	'settings.rate.cooldown.hint': 'The wait doubles after repeated refusals, up to one hour. If Qobuz asks for longer, the queue waits as requested.',
 	'settings.rate.parallel':
 		'Also lower "Tracks of an album downloaded at once" (Advanced) to 1 or 2 for a long queue: it is the setting that most changes how many requests Qobuz receives per minute.',
 	'settings.error.invalid_rate_limit':

@@ -429,7 +429,7 @@
 			</div>
 			<p class="muted hint">
 				{t('settings.rate.quiet.zone', {
-					offset: draft.rate_limit.quiet_hours.timezone ?? utcLabel(draft.rate_limit.quiet_hours.utc_offset_minutes)
+					offset: draft.rate_limit.quiet_hours.timezone ?? `UTC${utcLabel(draft.rate_limit.quiet_hours.utc_offset_minutes)}`
 				})}
 			</p>
 		{/if}
@@ -467,7 +467,7 @@
 
 	.profiles {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 		gap: var(--space-3);
 	}
 

@@ -425,8 +425,7 @@ export const fr: Record<Key, Message> = {
 	'log_detail.detailed': 'Détaillé',
 
 	'settings.rate': 'Anti rate-limit',
-	'settings.rate.lead':
-		"Qobuz ne publie pas combien de requêtes il accepte, et aucune limite n'a été mesurée ici. Attendre entre les requêtes, comme le ferait une personne qui navigue, est la meilleure protection d'une longue file contre un ralentissement ou un refus. Chaque attente est tirée au hasard entre les deux valeurs données.",
+	'settings.rate.lead': 'Réglez la cadence de la file et les pauses à prendre quand une limite est atteinte.',
 	'settings.rate.profiles': 'Points de départ',
 	'settings.rate.profile.light': 'Léger',
 	'settings.rate.profile.light.scope': 'Quelques albums',
@@ -435,9 +434,8 @@ export const fr: Record<Key, Message> = {
 	'settings.rate.profile.patient': 'Patient',
 	'settings.rate.profile.patient.scope': 'Des milliers de liens',
 	'settings.rate.profile.figures': 'Pause tous les {albums} albums, {from} à {to} min',
-	'settings.rate.profiles.hint':
-		'Chacun remplit les valeurs ci-dessous et le nombre de pistes téléchargées en même temps. Ce sont des estimations prudentes, pas des limites mesurées : si Qobuz ralentit encore, passez au suivant.',
-	'settings.rate.custom': 'Valeurs personnalisées. Un point de départ ci-dessus les remplace toutes.',
+	'settings.rate.profiles.hint': 'Un point de départ règle les attentes, les pauses, le plafond horaire et le nombre de téléchargements simultanés.',
+	'settings.rate.custom': 'Cadence personnalisée.',
 	'settings.rate.waits': 'Petites attentes',
 	'settings.rate.tracks': 'Avant chaque piste',
 	'settings.rate.tracks.hint':
@@ -446,8 +444,7 @@ export const fr: Record<Key, Message> = {
 	'settings.rate.albums.hint':
 		"Entre deux éléments de la file, et entre deux albums d'un artiste ou d'un label. Après un élément dont tout était déjà téléchargé, seule la plus courte valeur est attendue.",
 	'settings.rate.break': 'Longue pause',
-	'settings.rate.break.lead':
-		"Dès que l'une de ces conditions est atteinte depuis la dernière pause, la file se repose un moment, comme quelqu'un qui quitte l'ordinateur, puis le compte repart de zéro. La pause tombe entre deux albums, jamais au milieu de l'un. Une condition désactivée n'est pas utilisée.",
+	'settings.rate.break.lead': 'Au premier seuil atteint, les pistes en cours se terminent et la file attend avant d’en lancer une autre. Les compteurs repartent après la pause.',
 	'settings.rate.break.tracks': 'Pistes téléchargées',
 	'settings.rate.break.tracks.hint': "Fichiers écrits. Une piste déjà sur le disque ne compte pas.",
 	'settings.rate.break.albums': 'Albums téléchargés',
@@ -465,11 +462,10 @@ export const fr: Record<Key, Message> = {
 	'settings.rate.sum.gigabytes': '{size} Go',
 	'settings.rate.sum.or': ' ou ',
 	'settings.rate.sum.some': 'Une pause de {from} à {to} min est prise après {conditions}, selon ce qui arrive en premier.',
-	'settings.rate.sum.none': "Pas de longue pause : seules les petites attentes et l'attente après un refus s'appliquent.",
-	'settings.rate.limits': 'Vitesse et volume',
+	'settings.rate.sum.none': 'Aucune longue pause programmée.',
+	'settings.rate.limits': 'Limites de téléchargement',
 	'settings.rate.speed.label': 'Vitesse maximale, en Mo/s',
-	'settings.rate.speed.hint':
-		"Ce que reçoivent ensemble toutes les pistes téléchargées en même temps, un mégaoctet valant un million d'octets. 0 veut dire sans limite. Une vitesse plus basse évite aussi qu'une connexion rapide ne vide un serveur par rafales.",
+	'settings.rate.speed.hint': 'Débit partagé entre les téléchargements en cours. 0 désactive la limite.',
 	'settings.rate.daily.usage': '{used} Go utilisés sur {limit} Go ces dernières 24 heures.',
 	'settings.rate.daily.usageUnlimited': '{used} Go utilisés ces dernières 24 heures.',
 	'settings.rate.daily.reset': 'Le quota commence à se libérer le {time}.',
@@ -485,12 +481,10 @@ export const fr: Record<Key, Message> = {
 		"La file attend la fin de ces heures, puis repart toute seule. Une piste déjà en cours est terminée d'abord.",
 	'settings.rate.quiet.from': 'De',
 	'settings.rate.quiet.to': "Jusqu'à",
-	'settings.rate.quiet.zone':
-		"Heures du fuseau horaire de ce navigateur, UTC{offset}. Après un changement d'heure (été ou hiver), enregistrez de nouveau les réglages.",
+	'settings.rate.quiet.zone': 'Fuseau horaire de cette plage : {offset}.',
 	'settings.rate.refused': 'Quand Qobuz refuse',
 	'settings.rate.cooldown': 'Attente après « trop de requêtes », en secondes',
-	'settings.rate.cooldown.hint':
-		"Quand Qobuz répond qu'il a reçu trop de requêtes, l'élément retourne dans la file, qui attend ce temps puis réessaie toute seule. L'attente double à chaque nouvelle occurrence, jusqu'à 64 fois sa valeur, et jamais plus d'une heure.",
+	'settings.rate.cooldown.hint': 'L’attente double à chaque refus, jusqu’à une heure. Si Qobuz demande davantage, la file respecte ce délai.',
 	'settings.rate.parallel':
 		"Pour une longue file, baissez aussi « Pistes d'un album téléchargées en même temps » (Avancé) à 1 ou 2 : c'est le réglage qui change le plus le nombre de requêtes reçues par Qobuz chaque minute.",
 	'settings.error.invalid_rate_limit':
