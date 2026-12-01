@@ -17,12 +17,14 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// How long a connection to the CDN may stay silent before the transfer is given up.
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// How often a saved session is tried again when Qobuz cannot be reached at start-up, and how long
-/// the pause is before the next series: a server that starts before its network does, or behind an
-/// address Qobuz refuses for a while, must end up signed in without anyone coming back to it.
-const RESTORE_ATTEMPTS: u32 = 10;
+/// A few short retries allow for the network coming up just after the server.
+const RESTORE_ATTEMPTS: u32 = 3;
 const RESTORE_DELAY: Duration = Duration::from_secs(30);
-const RESTORE_PAUSE: Duration = Duration::from_secs(10 * 60);
+
+fn restore_backoff(series: usize) -> Duration {
+    const MINUTES: [u64; 4] = [10, 30, 120, 360];
+    Duration::from_secs(MINUTES[series.min(MINUTES.len() - 1)] * 60)
+}
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -127,6 +129,7 @@ fn restore_session(state: &AppState) {
     tokio::spawn(async move { watcher.sessions.forget_when_refused().await });
 
     tokio::spawn(async move {
+        let mut series = 0_usize;
         loop {
             match state
                 .sessions
@@ -134,11 +137,13 @@ fn restore_session(state: &AppState) {
                 .await
             {
                 Restored::Unreachable => {
+                    let pause = restore_backoff(series);
+                    series = series.saturating_add(1);
                     tracing::warn!(
                         "Qobuz could not be reached: the saved session is kept and tried again in {} minutes",
-                        RESTORE_PAUSE.as_secs() / 60
+                        pause.as_secs() / 60
                     );
-                    tokio::time::sleep(RESTORE_PAUSE).await;
+                    tokio::time::sleep(pause).await;
                 }
                 Restored::Nothing | Restored::Resumed | Restored::Refused => return,
             }
@@ -165,5 +170,18 @@ async fn shutdown_signal() {
     tokio::select! {
         () = interrupt => {},
         () = terminate => {},
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_restoration_backoff_grows_to_six_hours() {
+        let delays = [10, 30, 120, 360, 360];
+        for (series, minutes) in delays.into_iter().enumerate() {
+            assert_eq!(restore_backoff(series), Duration::from_secs(minutes * 60));
+        }
     }
 }

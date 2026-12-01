@@ -166,7 +166,7 @@ impl Sessions {
                     return Restored::Refused;
                 }
                 SessionCheck::Unreachable => {
-                    tracing::warn!(
+                    tracing::debug!(
                         attempt,
                         attempts,
                         "Qobuz is unreachable, trying again shortly"
