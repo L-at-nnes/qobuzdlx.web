@@ -362,10 +362,10 @@ async fn a_password_sign_in_returns_the_session_of_the_answer() {
     assert_eq!(session.user_auth_token, "fresh");
     assert_eq!(session.account.plan.as_deref(), Some("Studio"));
     let call = &server.calls_to("/api/user/login")[0];
-    assert_eq!(
-        (call.param("email"), call.param("password")),
-        ("ada@example.com", "p@ss w0rd")
-    );
+    assert_eq!(call.method.as_str(), "POST");
+    assert!(call.query.is_empty());
+    assert_eq!(call.form_value("email"), "ada@example.com");
+    assert_eq!(call.form_value("password"), "p@ss w0rd");
 }
 
 #[tokio::test]

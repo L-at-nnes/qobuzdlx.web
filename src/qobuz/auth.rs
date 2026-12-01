@@ -65,7 +65,7 @@ impl Client {
 
     /// Asks Qobuz whether a saved session is still valid.
     pub async fn verify_session(&self, session: &Session) -> SessionCheck {
-        let check = self.fetch_user(&session.app.app_id, &session.user_auth_token);
+        let check = self.fetch_user_once(&session.app.app_id, &session.user_auth_token);
 
         match tokio::time::timeout(VERIFY_TIMEOUT, check).await {
             Ok(Ok(user)) => SessionCheck::Valid(Account::from(&user)),
@@ -89,11 +89,18 @@ impl Client {
         let Some(session) = self.session() else {
             return Subscription::Unknown;
         };
-        let check = self.fetch_user(&session.app.app_id, &session.user_auth_token);
+        let check = self.fetch_user_once(&session.app.app_id, &session.user_auth_token);
         match tokio::time::timeout(VERIFY_TIMEOUT, check).await {
             Ok(Ok(user)) => user.subscription(),
             Ok(Err(_)) | Err(_) => Subscription::Unknown,
         }
+    }
+
+    async fn fetch_user_once(&self, app_id: &str, token: &str) -> Result<UserInfo> {
+        let body = self
+            .get_text_once("user/get", &[], Auth::User { app_id, token })
+            .await?;
+        serde_json::from_str(&body).map_err(|error| Error::Unexpected(format!("user/get: {error}")))
     }
 
     async fn fetch_user(&self, app_id: &str, token: &str) -> Result<UserInfo> {

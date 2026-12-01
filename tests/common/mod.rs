@@ -29,6 +29,12 @@ impl Call {
         self.query.get(name).map_or("", String::as_str)
     }
 
+    pub fn form_value(&self, key: &str) -> String {
+        url::form_urlencoded::parse(&self.body)
+            .find(|(name, _)| name == key)
+            .map_or_else(String::new, |(_, value)| value.into_owned())
+    }
+
     pub fn offset(&self) -> usize {
         self.param("offset").parse().unwrap_or(0)
     }

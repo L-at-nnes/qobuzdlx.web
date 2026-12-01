@@ -59,7 +59,7 @@ async fn a_password_sign_in_opens_the_session_and_keeps_it() {
     assert!(saved(&app).exists());
     let call = &app.catalogue.server.calls_to("/api/user/login")[0];
     assert_eq!(
-        call.param("email"),
+        call.form_value("email"),
         "ada@example.com",
         "the e-mail is trimmed"
     );
