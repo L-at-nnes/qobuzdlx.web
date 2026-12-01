@@ -253,6 +253,7 @@ export interface QuietHours {
 	to_minute: number;
 	/** Local time minus UTC, in minutes. */
 	utc_offset_minutes: number;
+	timezone?: string | null;
 }
 
 export interface Settings {

@@ -201,7 +201,10 @@
 	};
 
 	/** What the browser says its time is: the hours are those of the person who sets them. */
-	const browserOffset = () => -new Date().getTimezoneOffset();
+	function setBrowserZone(hours: RateLimit['quiet_hours']) {
+		hours.utc_offset_minutes = -new Date().getTimezoneOffset();
+		hours.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+	}
 
 	const clock = (minutes: number) =>
 		`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -219,7 +222,7 @@
 		},
 		set value(on: boolean) {
 			draft.rate_limit.quiet_hours.enabled = on;
-			draft.rate_limit.quiet_hours.utc_offset_minutes = browserOffset();
+			setBrowserZone(draft.rate_limit.quiet_hours);
 		}
 	};
 
@@ -230,7 +233,7 @@
 		set value(text: string) {
 			const hours = draft.rate_limit.quiet_hours;
 			hours.from_minute = parseClock(text, hours.from_minute);
-			hours.utc_offset_minutes = browserOffset();
+			setBrowserZone(hours);
 		}
 	};
 
@@ -241,7 +244,7 @@
 		set value(text: string) {
 			const hours = draft.rate_limit.quiet_hours;
 			hours.to_minute = parseClock(text, hours.to_minute);
-			hours.utc_offset_minutes = browserOffset();
+			setBrowserZone(hours);
 		}
 	};
 
@@ -426,7 +429,7 @@
 			</div>
 			<p class="muted hint">
 				{t('settings.rate.quiet.zone', {
-					offset: utcLabel(draft.rate_limit.quiet_hours.utc_offset_minutes)
+					offset: draft.rate_limit.quiet_hours.timezone ?? utcLabel(draft.rate_limit.quiet_hours.utc_offset_minutes)
 				})}
 			</p>
 		{/if}

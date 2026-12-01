@@ -1431,6 +1431,7 @@ fn quiet_around_now(rig: &Rig, contains_now: bool) {
             from_minute: from,
             to_minute: to,
             utc_offset_minutes: 0,
+            timezone: None,
         };
     });
 }

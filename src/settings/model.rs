@@ -410,7 +410,7 @@ impl Default for Delay {
 /// Hours of the day when nothing is downloaded, from a start to an end that may be on the next day
 /// (23:00 to 07:00). The time of the day is the one of the person who set it: `utc_offset_minutes`
 /// says how far that is from UTC, because the server may be anywhere (a container runs on UTC).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct QuietHours {
     pub enabled: bool,
@@ -419,6 +419,8 @@ pub struct QuietHours {
     pub to_minute: u16,
     /// Local time minus UTC, in minutes: 60 for UTC+1, -300 for UTC-5.
     pub utc_offset_minutes: i16,
+    /// IANA zone from the browser. The fixed offset is a fallback for older settings.
+    pub timezone: Option<String>,
 }
 
 impl QuietHours {
@@ -431,6 +433,7 @@ impl QuietHours {
         from_minute: 23 * 60,
         to_minute: 7 * 60,
         utc_offset_minutes: 0,
+        timezone: None,
     };
 
     #[must_use]
@@ -447,6 +450,13 @@ impl QuietHours {
     pub fn remaining(&self, now: u64) -> Option<Duration> {
         if !self.enabled || !self.is_valid() || self.from_minute == self.to_minute {
             return None;
+        }
+        if let Some(zone) = self
+            .timezone
+            .as_deref()
+            .and_then(|name| jiff::tz::TimeZone::get(name).ok())
+        {
+            return self.remaining_in_zone(now, &zone);
         }
         let offset = i64::from(self.utc_offset_minutes) * 60;
         let local = i64::try_from(now)
@@ -473,6 +483,39 @@ impl QuietHours {
         };
         Some(Duration::from_secs(wait))
     }
+
+    fn remaining_in_zone(&self, now: u64, zone: &jiff::tz::TimeZone) -> Option<Duration> {
+        let now = jiff::Timestamp::from_second(i64::try_from(now).ok()?).ok()?;
+        let today = zone.to_datetime(now).date();
+        let clock = |date: jiff::civil::Date, minutes: u16| {
+            date.at((minutes / 60) as i8, (minutes % 60) as i8, 0, 0)
+        };
+        let starts = [
+            Some(today),
+            today.checked_sub(jiff::Span::new().days(1)).ok(),
+        ];
+        for day in starts.into_iter().flatten() {
+            let end_day = if self.from_minute < self.to_minute {
+                day
+            } else {
+                day.checked_add(jiff::Span::new().days(1)).ok()?
+            };
+            let from = zone
+                .to_ambiguous_timestamp(clock(day, self.from_minute))
+                .compatible()
+                .ok()?;
+            let to = zone
+                .to_ambiguous_timestamp(clock(end_day, self.to_minute))
+                .later()
+                .ok()?;
+            if (from..to).contains(&now) {
+                return Some(Duration::from_secs(
+                    u64::try_from(to.as_second() - now.as_second()).ok()?,
+                ));
+            }
+        }
+        None
+    }
 }
 
 impl Default for QuietHours {
@@ -483,7 +526,7 @@ impl Default for QuietHours {
 
 /// How gently Qobuz is asked for things. Qobuz publishes no limit: these waits keep a large queue
 /// from looking like a machine going as fast as it can.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RateLimit {
     /// Before each track that has to be asked for. A file already in place costs no wait.
@@ -691,6 +734,7 @@ mod tests {
             from_minute: from * 60,
             to_minute: to * 60,
             utc_offset_minutes: offset,
+            timezone: None,
         }
     }
 
@@ -754,6 +798,32 @@ mod tests {
                 ..RateLimit::default()
             }
             .is_valid()
+        );
+    }
+
+    #[test]
+    fn quiet_hours_keep_the_same_clock_across_dst() {
+        let mut hours = quiet(23, 7, 60);
+        hours.timezone = Some("Europe/Paris".to_owned());
+        let at = |text: &str| {
+            u64::try_from(text.parse::<jiff::Timestamp>().unwrap().as_second()).unwrap()
+        };
+
+        assert_eq!(
+            hours.remaining(at("2026-01-01T22:00:00Z")),
+            Some(Duration::from_secs(8 * HOUR))
+        );
+        assert_eq!(
+            hours.remaining(at("2026-07-01T21:00:00Z")),
+            Some(Duration::from_secs(8 * HOUR))
+        );
+        assert_eq!(
+            hours.remaining(at("2026-03-28T22:00:00Z")),
+            Some(Duration::from_secs(7 * HOUR))
+        );
+        assert_eq!(
+            hours.remaining(at("2026-10-24T21:00:00Z")),
+            Some(Duration::from_secs(9 * HOUR))
         );
     }
 
