@@ -507,6 +507,7 @@ export const en = {
 	'downloads.wait.quiet_hours': 'Quiet hours. Going on at {time}.',
 	'downloads.wait.unreachable':
 		'Qobuz cannot be reached. Nothing is failed: trying again at {time}.',
+	'log.resumeAt': 'Scheduled resume at {time}.',
 	'log.rate_limited': 'Qobuz asked to slow down: waiting {seconds} s, then trying again.',
 	'log.qobuz_unreachable': '{error}. Nothing is failed: trying again in {seconds} s.',
 	'log.daily_limit_reached':

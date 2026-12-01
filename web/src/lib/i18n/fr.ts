@@ -520,6 +520,7 @@ export const fr: Record<Key, Message> = {
 	'downloads.wait.quiet_hours': 'Heures calmes. Reprise à {time}.',
 	'downloads.wait.unreachable':
 		"Qobuz est injoignable. Rien n'est mis en échec : nouvel essai à {time}.",
+	'log.resumeAt': 'Reprise pr?vue le {time}.',
 	'log.rate_limited': 'Qobuz a demandé de ralentir : attente de {seconds} s, puis nouvel essai.',
 	'log.qobuz_unreachable':
 		"{error}. Rien n'est mis en échec : nouvel essai dans {seconds} s.",

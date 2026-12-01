@@ -1,3 +1,4 @@
+import { formatJournalDate } from '#lib/format.ts';
 import type { Language, LogLine } from '#lib/types.ts';
 import { en, type Key } from './en';
 import { fr } from './fr';
@@ -91,5 +92,9 @@ export function describeLog(line: LogLine): string {
 	for (const [name, value] of Object.entries(line)) {
 		if (typeof value === 'string' || typeof value === 'number') fields[name] = value;
 	}
-	return t(key, fields);
+	const message = t(key, fields);
+	if (typeof line.at === 'number' && typeof line.seconds === 'number') {
+		return `${message} ${t('log.resumeAt', { time: formatJournalDate(line.at + line.seconds) })}`;
+	}
+	return message;
 }
