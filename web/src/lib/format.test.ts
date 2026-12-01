@@ -3,17 +3,17 @@ import { formatAge, formatSpeed } from './format';
 
 describe('speeds', () => {
 	it('are written in megabytes from one megabyte a second', () => {
-		expect(formatSpeed(1.2 * 1024 * 1024)).toBe('1.2 MB/s');
-		expect(formatSpeed(25 * 1024 * 1024)).toBe('25.0 MB/s');
+		expect(formatSpeed(1.2 * 1000 * 1000)).toBe('1.2 MB/s');
+		expect(formatSpeed(25 * 1000 * 1000)).toBe('25.0 MB/s');
 	});
 
 	it('are written in kilobytes below that', () => {
-		expect(formatSpeed(640 * 1024)).toBe('640 KB/s');
+		expect(formatSpeed(640 * 1000)).toBe('640 KB/s');
 		expect(formatSpeed(10)).toBe('1 KB/s');
 	});
 
 	it('use the decimal mark of the language', () => {
-		expect(formatSpeed(1.5 * 1024 * 1024, 'fr')).toBe('1,5 MB/s');
+		expect(formatSpeed(1.5 * 1000 * 1000, 'fr')).toBe('1,5 MB/s');
 	});
 
 	it('are empty when nothing is moving', () => {

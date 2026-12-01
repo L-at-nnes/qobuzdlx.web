@@ -24,7 +24,7 @@ impl Transfer {
     #[must_use]
     #[allow(clippy::cast_precision_loss)] // A file is far below 2^52 bytes
     pub fn megabytes(self) -> f64 {
-        self.bytes as f64 / 1_048_576.0
+        self.bytes as f64 / 1_000_000.0
     }
 
     #[must_use]
@@ -380,7 +380,7 @@ mod tests {
     #[test]
     fn a_transfer_reports_its_size_and_speed_in_megabytes() {
         let transfer = Transfer {
-            bytes: 10 * 1_048_576,
+            bytes: 10 * 1_000_000,
             elapsed: Duration::from_secs(4),
         };
 
@@ -391,7 +391,7 @@ mod tests {
     #[test]
     fn an_instant_transfer_does_not_divide_by_zero() {
         let transfer = Transfer {
-            bytes: 1_048_576,
+            bytes: 1_000_000,
             elapsed: Duration::ZERO,
         };
 

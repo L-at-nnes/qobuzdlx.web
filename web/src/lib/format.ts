@@ -6,10 +6,10 @@ export function formatSpeed(bytesPerSecond: number, language = 'en'): string {
 			minimumFractionDigits: digits,
 			maximumFractionDigits: digits
 		}).format(value);
-	const megabytes = bytesPerSecond / (1024 * 1024);
+	const megabytes = bytesPerSecond / (1000 * 1000);
 	return megabytes >= 1
 		? `${number(megabytes, 1)} MB/s`
-		: `${number(Math.max(1, Math.round(bytesPerSecond / 1024)), 0)} KB/s`;
+		: `${number(Math.max(1, Math.round(bytesPerSecond / 1000)), 0)} KB/s`;
 }
 
 /** How long ago something was, as `3 min` or `2 h`: enough to tell old from new in a queue. */
