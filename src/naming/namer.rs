@@ -344,7 +344,7 @@ impl<'a> Namer<'a> {
 /// The `%TrackParental…%` and `%AlbumParental…%` variables, each following the flag of its own scope.
 fn resolve_parental_warning(name: &str, context: &Context<'_>) -> Option<String> {
     let (suffix, explicit) = match name.strip_prefix("track") {
-        Some(suffix) => (suffix, context.track?.parental_warning),
+        Some(suffix) => (suffix, context.track?.is_explicit()),
         None => (name.strip_prefix("album")?, context.album?.parental_warning),
     };
 
@@ -719,7 +719,7 @@ mod tests {
     fn the_album_and_track_parental_tags_follow_their_own_flag() {
         let clean_album = album();
         let explicit_track = Track {
-            parental_warning: true,
+            parental_warning: Some(true),
             ..track()
         };
         let explicit_album = Album {

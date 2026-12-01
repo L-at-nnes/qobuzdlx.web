@@ -254,10 +254,10 @@ pub struct Track {
     /// Length in seconds.
     #[serde(default, deserialize_with = "or_default")]
     pub duration: u32,
-    #[serde(default = "yes", deserialize_with = "or_yes")]
-    pub streamable: bool,
-    #[serde(default, deserialize_with = "or_default")]
-    pub parental_warning: bool,
+    #[serde(default)]
+    pub streamable: Option<bool>,
+    #[serde(default)]
+    pub parental_warning: Option<bool>,
     #[serde(default)]
     pub isrc: Option<String>,
     #[serde(default, deserialize_with = "or_default")]
@@ -275,6 +275,49 @@ pub struct Track {
     pub playlist_track_id: Option<u64>,
 }
 
+impl Track {
+    #[must_use]
+    pub fn is_streamable(&self) -> bool {
+        self.streamable.unwrap_or(true)
+    }
+
+    #[must_use]
+    pub fn is_explicit(&self) -> bool {
+        self.parental_warning.unwrap_or(false)
+    }
+
+    /// The album list sometimes includes the same track metadata as the track endpoint.
+    #[must_use]
+    pub fn has_full_details(&self) -> bool {
+        let named = |person: &Option<Person>| {
+            person
+                .as_ref()
+                .and_then(|person| person.name.as_deref())
+                .is_some_and(|name| !name.trim().is_empty())
+        };
+        self.streamable.is_some()
+            && self.parental_warning.is_some()
+            && self.track_number > 0
+            && self.duration > 0
+            && !self.title.trim().is_empty()
+            && named(&self.performer)
+            && named(&self.composer)
+            && self
+                .isrc
+                .as_deref()
+                .is_some_and(|isrc| !isrc.trim().is_empty())
+            && self
+                .url
+                .as_deref()
+                .is_some_and(|url| !url.trim().is_empty())
+            && self
+                .album
+                .as_ref()
+                .and_then(|album| album.release_date_original.as_deref())
+                .is_some_and(|date| !date.trim().is_empty())
+    }
+}
+
 impl Default for Track {
     fn default() -> Self {
         Self {
@@ -286,8 +329,8 @@ impl Default for Track {
             media_number: 1,
             position: 0,
             duration: 0,
-            streamable: true,
-            parental_warning: false,
+            streamable: None,
+            parental_warning: None,
             isrc: None,
             maximum_bit_depth: 0,
             maximum_sampling_rate: 0.0,
@@ -581,7 +624,7 @@ mod tests {
         assert_eq!(page.items.len(), 2);
         let empty = &page.items[1];
         assert_eq!(
-            (empty.id, empty.media_number, empty.streamable),
+            (empty.id, empty.media_number, empty.is_streamable()),
             (2, 1, true)
         );
         assert_eq!(empty.album.as_ref().unwrap().id, "");

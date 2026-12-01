@@ -113,6 +113,33 @@ const KIND_OF_BLUE: [(u64, u32, &str); 3] = [
 // ─── Album ───
 
 #[tokio::test]
+async fn album_tracks_are_fetched_again_only_when_the_listing_is_missing_metadata() {
+    let rig = Rig::new().await;
+    rig.add_album("alb", "Album", "Artist", &[(11, 1, "One"), (12, 2, "Two")]);
+    {
+        let mut albums = rig.albums.lock().unwrap();
+        let tracks = albums["alb"]["tracks"]["items"].as_array().unwrap();
+        let mut full = tracks[0].clone();
+        full["streamable"] = json!(true);
+        full["parental_warning"] = json!(false);
+        full["duration"] = json!(60);
+        full["isrc"] = json!("TEST00000001");
+        full["url"] = json!("https://play.qobuz.com/track/11");
+        full["performer"] = json!({"id": 1, "name": "Artist"});
+        full["composer"] = json!({"id": 2, "name": "Composer"});
+        full["album"] = json!({"id": "alb", "release_date_original": "2026-01-01"});
+        albums.get_mut("alb").unwrap()["tracks"]["items"][0] = full;
+    }
+
+    let (result, outcome) = rig.run(ItemKind::Album, "alb").await;
+    result.unwrap();
+    assert_eq!(outcome.downloaded, 2);
+    let calls = rig.server.calls_to("/api/track/get");
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].param("track_id"), "12");
+}
+
+#[tokio::test]
 async fn an_album_missing_its_advertised_track_list_fails() {
     let rig = Rig::new().await;
     rig.server.on("/api/album/get", |_| {

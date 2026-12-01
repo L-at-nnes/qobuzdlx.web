@@ -356,10 +356,14 @@ impl Job {
         Ok(album)
     }
 
+    async fn wait_for_track(&self) -> Result<(), JobError> {
+        self.wait(self.settings.rate_limit.between_tracks.pick())
+            .await
+    }
+
     /// A track by its id, `None` when Qobuz does not know it.
     async fn track_info(&self, track_id: u64) -> Result<Option<Track>, JobError> {
-        self.wait(self.settings.rate_limit.between_tracks.pick())
-            .await?;
+        self.wait_for_track().await?;
         match self.env.client.track(track_id).await {
             Ok(track) => Ok(Some(track)),
             Err(error) if error.status().is_some_and(|status| status.as_u16() == 404) => Ok(None),

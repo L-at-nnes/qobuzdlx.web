@@ -303,14 +303,21 @@ impl Job {
             }
         }
 
-        // The listing of an album holds less than the track itself
-        let Some(track) = self.track_info(listed.id).await? else {
-            self.log(LogEvent::TrackUnavailable {
-                number: listed.track_number,
-            });
-            return Ok(TrackEnd::LeftAlone);
+        let fetched;
+        let track = if listed.has_full_details() {
+            self.wait_for_track().await?;
+            listed
+        } else {
+            let Some(track) = self.track_info(listed.id).await? else {
+                self.log(LogEvent::TrackUnavailable {
+                    number: listed.track_number,
+                });
+                return Ok(TrackEnd::LeftAlone);
+            };
+            fetched = track;
+            &fetched
         };
-        if !track.streamable && self.settings.advanced.streamable_check {
+        if !track.is_streamable() && self.settings.advanced.streamable_check {
             self.log(LogEvent::TrackNotStreamable {
                 number: track.track_number,
             });
@@ -321,7 +328,7 @@ impl Job {
             .download_track(&TrackRequest {
                 kind: DownloadKind::Album,
                 album,
-                track: &track,
+                track,
                 folder,
                 playlist: None,
                 suffix,

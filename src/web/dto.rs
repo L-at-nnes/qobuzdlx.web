@@ -96,7 +96,7 @@ impl From<&Track> for TrackItem {
             duration: track.duration,
             bit_depth: track.maximum_bit_depth,
             sampling_rate: track.maximum_sampling_rate,
-            parental_warning: track.parental_warning,
+            parental_warning: track.is_explicit(),
         }
     }
 }

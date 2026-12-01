@@ -83,7 +83,7 @@ pub fn build(tags: &Tags, merge_artists: bool, album: &Album, track: &Track) -> 
         isrc: present(tags.isrc, track.isrc.as_deref()),
         barcode: present(tags.upc, album.upc.as_deref()),
         release_type: present(tags.release_type, Some(&album.product_type)),
-        explicit: tags.explicit.then_some(track.parental_warning),
+        explicit: tags.explicit.then_some(track.is_explicit()),
         url: present(tags.url, store_url(album, track).as_deref()),
         comment: tags
             .comment
@@ -95,7 +95,7 @@ pub fn build(tags: &Tags, merge_artists: bool, album: &Album, track: &Track) -> 
 /// The track title, with the explicit or clean marker when one is asked for.
 fn marked_title(tags: &Tags, track: &Track) -> String {
     let title = track_title(track);
-    let marker = if track.parental_warning {
+    let marker = if track.is_explicit() {
         &tags.explicit_marker
     } else {
         &tags.clean_marker
@@ -308,7 +308,7 @@ mod tests {
         tags.explicit_marker.enabled = true;
         tags.clean_marker.enabled = true;
         let explicit = Track {
-            parental_warning: true,
+            parental_warning: Some(true),
             ..track()
         };
 
@@ -333,7 +333,7 @@ mod tests {
             ..Tags::default()
         };
         let explicit = Track {
-            parental_warning: true,
+            parental_warning: Some(true),
             ..track()
         };
 
@@ -357,7 +357,7 @@ mod tests {
     fn a_disabled_or_blank_marker_changes_nothing() {
         let mut tags = Tags::default();
         let explicit = Track {
-            parental_warning: true,
+            parental_warning: Some(true),
             ..track()
         };
         assert_eq!(
