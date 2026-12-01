@@ -1,8 +1,8 @@
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use reqwest::Response;
 use reqwest::header::RETRY_AFTER;
+use reqwest::{Response, StatusCode};
 use serde::de::DeserializeOwned;
 use tokio::sync::broadcast;
 
@@ -245,6 +245,38 @@ impl Client {
         Self::successful_body(endpoint, response).await
     }
 
+    /// Prefer a form body so passwords stay out of URLs. Older endpoints may only accept GET.
+    pub(super) async fn login_body(
+        &self,
+        app_id: &str,
+        email: &str,
+        password: &str,
+    ) -> Result<String> {
+        const ENDPOINT: &str = "user/login";
+        let url = format!("{}{ENDPOINT}", self.inner.config.api_base);
+        let response = self
+            .inner
+            .http
+            .post(url)
+            .header("X-App-Id", app_id)
+            .form(&[("app_id", app_id), ("email", email), ("password", password)])
+            .send()
+            .await?;
+        if matches!(
+            response.status(),
+            StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED
+        ) {
+            let params = [
+                ("email", email.to_owned()),
+                ("password", password.to_owned()),
+            ];
+            return self
+                .get_text_once(ENDPOINT, &params, Auth::App { app_id })
+                .await;
+        }
+        Self::successful_body(ENDPOINT, response).await
+    }
+
     pub(super) async fn successful_body(what: &str, response: Response) -> Result<String> {
         let status = response.status();
         let advised = retry_after(&response);
@@ -254,13 +286,24 @@ impl Client {
             return Ok(body);
         }
 
-        // What the user is told goes to the log as it is. The body is for whoever looks for more
-        // (`RUST_LOG=qobuzdlx=debug`), and cut short: it can be a whole page of an edge server, written
-        // once per request it refuses, or echo something that was sent
-        let mut error = Error::from_response(status, &body);
+        // Login errors can echo credentials. Keep the response shape for identifying edge
+        // refusals, but never use an upstream login message in a log or in an API response.
+        let login = what == "user/login";
+        let safe_body = if login
+            && serde_json::from_str::<serde_json::Value>(&body).is_ok_and(|json| json.is_object())
+        {
+            "{}"
+        } else if login {
+            ""
+        } else {
+            &body
+        };
+        let mut error = Error::from_response(status, safe_body);
         error.set_retry_after(advised);
         tracing::warn!(call = what, status = status.as_u16(), %error, "Qobuz answered with an error");
-        tracing::debug!(call = what, body = %excerpt(&body), "what Qobuz answered");
+        if !login {
+            tracing::debug!(call = what, body = %excerpt(&body), "what Qobuz answered");
+        }
         Err(error)
     }
 

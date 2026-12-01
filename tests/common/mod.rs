@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
-use axum::body::Body;
+use axum::body::{Body, to_bytes};
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -20,6 +20,8 @@ pub struct Call {
     pub path: String,
     pub query: HashMap<String, String>,
     pub headers: HeaderMap,
+    pub method: axum::http::Method,
+    pub body: Vec<u8>,
 }
 
 impl Call {
@@ -208,6 +210,11 @@ async fn respond(State(shared): State<Arc<Shared>>, request: Request) -> Respons
         path: path.clone(),
         query,
         headers: request.headers().clone(),
+        method: request.method().clone(),
+        body: to_bytes(request.into_body(), 64 * 1024)
+            .await
+            .unwrap()
+            .to_vec(),
     };
 
     shared.calls.lock().unwrap().push(call.clone());

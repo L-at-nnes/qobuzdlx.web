@@ -46,6 +46,29 @@ async fn signing_in_opens_the_session_and_keeps_it() {
     assert_eq!(account.plan.as_deref(), Some("Studio"));
     assert_eq!(sessions.account(), Some(account));
     assert!(saved(&directory).exists());
+    let calls = server.calls_to("/api/user/login");
+    assert_eq!(calls[0].method.as_str(), "POST");
+    assert!(calls[0].query.is_empty());
+    assert!(String::from_utf8_lossy(&calls[0].body).contains("password=p%40ss"));
+}
+
+#[tokio::test]
+async fn a_legacy_login_endpoint_can_fall_back_to_get() {
+    let server = FakeServer::start().await;
+    server.on("/api/user/login", |call| {
+        if call.method.as_str() == "POST" {
+            return Reply::status(405);
+        }
+        assert_eq!(call.param("password"), "test password");
+        Reply::json(json!({ "user_auth_token": "test-token" }))
+    });
+    let directory = TempDir::new().unwrap();
+    let sessions = sessions(&server, &directory);
+    sessions
+        .sign_in("ada@example.com", "test password")
+        .await
+        .unwrap();
+    assert_eq!(server.count("/api/user/login"), 2);
 }
 
 #[tokio::test]

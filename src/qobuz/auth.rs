@@ -36,19 +36,7 @@ impl Client {
         email: &str,
         password: &str,
     ) -> Result<Session> {
-        let params = [
-            ("email", email.to_owned()),
-            ("password", password.to_owned()),
-        ];
-        let body = self
-            .get_text_once(
-                "user/login",
-                &params,
-                Auth::App {
-                    app_id: &app.app_id,
-                },
-            )
-            .await?;
+        let body = self.login_body(&app.app_id, email, password).await?;
 
         let login: LoginResponse = serde_json::from_str(&body)
             .map_err(|error| Error::Unexpected(format!("user/login: {error}")))?;
