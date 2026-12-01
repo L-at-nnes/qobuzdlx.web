@@ -162,11 +162,7 @@ impl Inner {
             }
             // Qobuz said enough: the item keeps its place and is tried again after a pause
             Err(JobError::RateLimited(advised)) => {
-                let strikes = self.strikes.fetch_add(1, Ordering::SeqCst) + 1;
-                let cooldown = self.settings.rate_limit().cooldown(strikes);
-                let at = tokio::time::Instant::now();
-                *locked(&self.rate_limit_until) =
-                    at.checked_add(cooldown.max(advised.unwrap_or_default()));
+                self.remember_rate_limit(advised);
                 None
             }
             // The network is down or a gateway fails: the item keeps its place, and so do
@@ -262,6 +258,13 @@ impl Inner {
             self.tell_finished(item, folders);
         }
         pace
+    }
+
+    fn remember_rate_limit(&self, advised: Option<Duration>) {
+        let strikes = self.strikes.fetch_add(1, Ordering::SeqCst) + 1;
+        let cooldown = self.settings.rate_limit().cooldown(strikes);
+        let at = tokio::time::Instant::now();
+        *locked(&self.rate_limit_until) = at.checked_add(cooldown.max(advised.unwrap_or_default()));
     }
 
     /// Tells the extensions that an item ended.
