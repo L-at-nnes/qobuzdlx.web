@@ -402,31 +402,47 @@ impl Context<'_> {
         quality: Quality,
         temp: &Path,
     ) -> Result<Option<Received>, TrackError> {
-        let stream = self
-            .env
-            .client
-            .stream_url(track.id, quality.format_id())
-            .await?;
-        let Some(url) = stream.url.as_deref().filter(|url| !url.is_empty()) else {
-            return Ok(None);
+        let mut renewed = false;
+        let (stream, transfer) = loop {
+            let stream = self
+                .env
+                .client
+                .stream_url(track.id, quality.format_id())
+                .await?;
+            let Some(url) = stream.url.as_deref().filter(|url| !url.is_empty()) else {
+                if renewed {
+                    return Err(qobuz::Error::Blocked {
+                        status: StatusCode::FORBIDDEN,
+                    }
+                    .into());
+                }
+                return Ok(None);
+            };
+            if stream.sample {
+                self.reporter.log(LogEvent::PreviewOnly);
+                return Err(TrackError::PreviewOnly);
+            }
+            let transfer = self
+                .env
+                .fetcher
+                .to_file(url, temp, self.cancel, |update| {
+                    self.reporter.transfer(update);
+                })
+                .await;
+            match transfer {
+                Ok(transfer) => break (stream, transfer),
+                Err(TransferError::Status(
+                    status @ (StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN),
+                )) => {
+                    if renewed {
+                        return Err(qobuz::Error::Blocked { status }.into());
+                    }
+                    renewed = true;
+                }
+                Err(TransferError::Cancelled) => return Err(TrackError::Cancelled),
+                Err(other) => return Err(TrackError::Transfer(other)),
+            }
         };
-        // Without this the 30 second extract would be tagged and filed as a whole track
-        if stream.sample {
-            self.reporter.log(LogEvent::PreviewOnly);
-            return Err(TrackError::PreviewOnly);
-        }
-
-        let transfer = self
-            .env
-            .fetcher
-            .to_file(url, temp, self.cancel, |update| {
-                self.reporter.transfer(update);
-            })
-            .await
-            .map_err(|error| match error {
-                TransferError::Cancelled => TrackError::Cancelled,
-                other => TrackError::Transfer(other),
-            })?;
 
         if self.settings.advanced.verify_integrity && quality.is_flac() {
             let checked = temp.to_path_buf();

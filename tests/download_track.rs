@@ -315,6 +315,18 @@ async fn an_api_error_does_not_replace_the_requested_quality() {
 }
 
 #[tokio::test]
+async fn a_cdn_refusal_renews_the_address_once_and_never_lowers_quality() {
+    let mut rig = Rig::new().await;
+    rig.settings.download.quality = Quality::Flac24Max;
+    serve_highest_apart(&rig);
+    rig.server.on("/cdn/highest", |_| Reply::status(403));
+
+    assert!(matches!(rig.download().await, Err(TrackError::Api(error)) if error.is_blocked()));
+    assert_eq!(formats_asked(&rig), ["27", "27"]);
+    assert_eq!(rig.server.count("/cdn/highest"), 2);
+}
+
+#[tokio::test]
 async fn the_quality_asked_for_is_not_reported_as_lowered() {
     let rig = Rig::new().await;
     rig.serve(flac_bytes());

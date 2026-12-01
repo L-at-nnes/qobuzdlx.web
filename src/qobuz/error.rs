@@ -17,7 +17,7 @@ pub enum Error {
     /// not a Qobuz error. This is what an address Qobuz does not serve (a VPN, a datacenter) gets,
     /// for every call, whatever the account. It says nothing about the session or the credentials.
     #[error(
-        "Qobuz refuses the requests of this network (HTTP {}): a VPN or a datacenter address is the usual cause",
+        "Qobuz refuses the requests of this network (HTTP {}): the network or the signed download address may have been refused",
         .status.as_u16()
     )]
     Blocked { status: StatusCode },
