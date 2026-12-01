@@ -190,6 +190,16 @@ impl Inner {
             }
             // Several tracks in a row refused: the account cannot download. The item waits, nothing
             // failed, and the queue stops until the account changes or the user goes on
+            Err(error @ JobError::AppSignatureRejected(_)) => {
+                self.halt(Halt::AppSignatureRejected);
+                self.log_at(
+                    LogEvent::Error {
+                        message: error.to_string(),
+                    },
+                    detail,
+                );
+                None
+            }
             Err(JobError::SubscriptionLapsed) => {
                 self.halt(Halt::SubscriptionLapsed);
                 None
@@ -509,7 +519,7 @@ impl Inner {
             Halt::StorageFull => self.tell_halted(HaltReason::StorageFull),
             Halt::SubscriptionLapsed => self.tell_halted(HaltReason::SubscriptionLapsed),
             Halt::Blocked => self.tell_halted(HaltReason::Blocked),
-            Halt::SignedOut | Halt::Paused => {}
+            Halt::AppSignatureRejected | Halt::SignedOut | Halt::Paused => {}
         }
         {
             let mut state = locked(&self.state);

@@ -101,6 +101,18 @@ impl Client {
             token: &session.user_auth_token,
         };
         let result = self.get_json("track/getFileUrl", &params, auth).await;
+        if let Err(Error::Api {
+            status: reqwest::StatusCode::BAD_REQUEST | reqwest::StatusCode::FORBIDDEN,
+            message,
+            ..
+        }) = &result
+            && message
+                .to_ascii_lowercase()
+                .contains("invalid request signature")
+        {
+            self.remember_refused_app(session.app);
+            return Err(Error::AppSignatureRejected);
+        }
         self.announce_rejection(result)
     }
 

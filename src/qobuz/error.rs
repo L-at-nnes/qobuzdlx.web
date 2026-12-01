@@ -40,6 +40,10 @@ pub enum Error {
     #[error("the Qobuz app secret is not set")]
     MissingAppSecret,
 
+    /// The API specifically rejected the app signature on an audio request.
+    #[error("Qobuz rejected the app signature. Sign in again before resuming the queue.")]
+    AppSignatureRejected,
+
     /// Qobuz answered 200 with something that is not what was asked for.
     #[error("unexpected answer from Qobuz: {0}")]
     Unexpected(String),

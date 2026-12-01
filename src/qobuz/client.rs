@@ -1,4 +1,4 @@
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use reqwest::header::RETRY_AFTER;
@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use tokio::sync::broadcast;
 
 use super::error::is_transient_status;
-use super::{Error, Session, SessionEvent};
+use super::{AppCredentials, Error, Session, SessionEvent};
 
 /// Result of a call to Qobuz.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -78,6 +78,7 @@ struct Inner {
     http: reqwest::Client,
     config: ClientConfig,
     session: RwLock<Option<Session>>,
+    refused_app: Mutex<Option<AppCredentials>>,
     events: broadcast::Sender<SessionEvent>,
 }
 
@@ -111,6 +112,7 @@ impl Client {
                 http,
                 config,
                 session: RwLock::new(None),
+                refused_app: Mutex::default(),
                 events,
             }),
         }
@@ -136,7 +138,27 @@ impl Client {
 
     #[must_use]
     pub fn is_signed_in(&self) -> bool {
-        self.session().is_some()
+        self.inner
+            .session
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some()
+    }
+
+    pub(super) fn remember_refused_app(&self, app: AppCredentials) {
+        *self
+            .inner
+            .refused_app
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(app);
+    }
+
+    pub(super) fn take_refused_app(&self) -> Option<AppCredentials> {
+        self.inner
+            .refused_app
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
     }
 
     /// Starts a session. Whoever listens is told, so that what waited for one can resume.

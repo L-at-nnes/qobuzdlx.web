@@ -183,7 +183,7 @@ export interface Progress {
 	/** The tracks being downloaded, by position: an album downloads several at once. */
 	tracks: TrackProgress[];
 	/** Why the queue stopped by itself, when it did. */
-	halt: 'storage_full' | 'signed_out' | 'paused' | 'subscription_lapsed' | 'blocked' | null;
+	halt: 'storage_full' | 'signed_out' | 'paused' | 'subscription_lapsed' | 'blocked' | 'app_signature_rejected' | null;
 	/** The queue holds back on purpose, until the given Unix time in seconds. */
 	wait: {
 		reason: 'between_albums' | 'break' | 'rate_limited' | 'unreachable' | 'daily_limit' | 'hourly_limit' | 'ultra_patient' | 'quiet_hours';

@@ -94,6 +94,16 @@ impl Sessions {
     /// The identifiers of the web player, found once and kept.
     async fn app_credentials(&self) -> Result<AppCredentials, SignInError> {
         let mut cache = self.credentials.lock().await;
+        if let Some(refused) = self.client.take_refused_app()
+            && cache.app.as_ref() == Some(&refused)
+        {
+            cache.app = None;
+            if let Err(error) = std::fs::remove_file(self.credentials_file.path())
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::warn!(%error, "the refused app credentials could not be removed");
+            }
+        }
         if let Some(known) = cache.app.as_ref() {
             return Ok(known.clone());
         }

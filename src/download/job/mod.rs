@@ -39,6 +39,8 @@ pub enum JobError {
     SessionExpired,
     #[error("{0}")]
     Api(qobuz::Error),
+    #[error(transparent)]
+    AppSignatureRejected(qobuz::Error),
     /// Qobuz keeps answering "too many requests": the item waits and is tried again after a pause.
     #[error("Qobuz asked to slow down")]
     RateLimited(Option<Duration>),
@@ -93,6 +95,9 @@ impl From<TrackError> for JobError {
         match error {
             TrackError::Cancelled => Self::Cancelled,
             TrackError::SubscriptionLapsed => Self::SubscriptionLapsed,
+            TrackError::Api(api @ qobuz::Error::AppSignatureRejected) => {
+                Self::AppSignatureRejected(api)
+            }
             TrackError::Api(api) if api.is_session_gone() => Self::SessionExpired,
             TrackError::Api(api) if api.is_rate_limited() => Self::RateLimited(api.retry_after()),
             TrackError::Api(api) if api.is_blocked() => Self::Blocked(api.to_string()),

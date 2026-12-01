@@ -184,6 +184,8 @@ pub enum Halt {
     SubscriptionLapsed,
     /// Qobuz refuses the requests of this network (a VPN, a hosted server): waiting will not help.
     Blocked,
+    /// The app signature was refused. The operator can sign in again and resume.
+    AppSignatureRejected,
 }
 
 #[cfg(test)]

@@ -122,6 +122,37 @@ async fn credentials_are_cached_across_session_managers() {
 }
 
 #[tokio::test]
+async fn an_explicit_signature_refusal_invalidates_the_cached_pair_for_the_next_sign_in() {
+    let server = FakeServer::start().await;
+    server.on_json("/api/track/getFileUrl", json!({}));
+    server.on_json("/api/user/get", json!({ "id": 7 }));
+    let directory = TempDir::new().unwrap();
+    let client = server.client();
+    let sessions = Sessions::new(client.clone(), directory.path());
+    sessions.sign_in_with_token("personal-token").await.unwrap();
+
+    server.on("/api/track/getFileUrl", |call| {
+        if call.headers.contains_key("x-user-auth-token") {
+            Reply::error(400, "Invalid Request Signature")
+        } else {
+            Reply::json(json!({}))
+        }
+    });
+    assert!(matches!(
+        client.stream_url(42, 6).await,
+        Err(qobuzdlx::qobuz::Error::AppSignatureRejected)
+    ));
+    assert_eq!(
+        server.count("/api/track/getFileUrl"),
+        2,
+        "no background probe"
+    );
+    sessions.sign_out();
+    sessions.sign_in_with_token("personal-token").await.unwrap();
+    assert_eq!(server.count("/api/track/getFileUrl"), 3);
+}
+
+#[tokio::test]
 async fn a_stale_token_is_refused_before_anything_is_kept() {
     let server = FakeServer::start().await;
     server.on("/api/user/get", |_| Reply::error(401, "expired"));
