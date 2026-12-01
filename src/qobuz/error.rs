@@ -86,7 +86,7 @@ impl Error {
     pub fn is_unreachable(&self) -> bool {
         match self {
             Self::Network(_) | Self::Blocked { .. } => true,
-            Self::Api { status, .. } => is_gateway_status(*status),
+            Self::Api { status, .. } => is_temporary_server_error(*status),
             _ => false,
         }
     }
@@ -119,15 +119,18 @@ impl Error {
 }
 
 /// Statuses worth retrying: Qobuz answers 429 when asked too much, and its edge briefly answers
-/// 502/503/504 now and then. Anything else (401, 404, 500...) will answer the same way again.
+/// 500/502/503/504 now and then. A 401 or 404 usually needs a different request.
 pub(super) fn is_transient_status(status: StatusCode) -> bool {
-    status == StatusCode::TOO_MANY_REQUESTS || is_gateway_status(status)
+    status == StatusCode::TOO_MANY_REQUESTS || is_temporary_server_error(status)
 }
 
-fn is_gateway_status(status: StatusCode) -> bool {
+fn is_temporary_server_error(status: StatusCode) -> bool {
     matches!(
         status,
-        StatusCode::BAD_GATEWAY | StatusCode::SERVICE_UNAVAILABLE | StatusCode::GATEWAY_TIMEOUT
+        StatusCode::INTERNAL_SERVER_ERROR
+            | StatusCode::BAD_GATEWAY
+            | StatusCode::SERVICE_UNAVAILABLE
+            | StatusCode::GATEWAY_TIMEOUT
     )
 }
 
@@ -286,13 +289,13 @@ mod tests {
 
     #[test]
     fn rate_limits_and_gateway_errors_are_transient() {
-        for status in [429, 502, 503, 504] {
+        for status in [429, 500, 502, 503, 504] {
             assert!(
                 Error::from_response(StatusCode::from_u16(status).unwrap(), "").is_transient(),
                 "{status}"
             );
         }
-        for status in [400, 401, 404, 500] {
+        for status in [400, 401, 404] {
             assert!(
                 !Error::from_response(StatusCode::from_u16(status).unwrap(), "").is_transient(),
                 "{status}"
