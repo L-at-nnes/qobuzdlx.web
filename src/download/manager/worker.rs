@@ -163,7 +163,7 @@ impl Inner {
             // Qobuz said enough: the item keeps its place and is tried again after a pause
             Err(JobError::RateLimited(advised)) => {
                 let strikes = self.strikes.fetch_add(1, Ordering::SeqCst) + 1;
-                let cooldown = self.settings.get().rate_limit.cooldown(strikes);
+                let cooldown = self.settings.rate_limit().cooldown(strikes);
                 let at = tokio::time::Instant::now();
                 *locked(&self.rate_limit_until) =
                     at.checked_add(cooldown.max(advised.unwrap_or_default()));
@@ -294,7 +294,7 @@ impl Inner {
 
     /// Waits between queue items and after an outage, unless interrupted by the operator.
     async fn rest(&self, pace: Pace) {
-        let limits = self.settings.get().rate_limit;
+        let limits = self.settings.rate_limit();
         match pace {
             Pace::None => {}
             Pace::Unreachable { reason } => {
@@ -371,7 +371,7 @@ impl Inner {
 
     /// Why no file should be started now, if there is a reason: a limit that was reached.
     pub(super) fn gate(&self) -> Option<Gate> {
-        let limits = self.settings.get().rate_limit;
+        let limits = self.settings.rate_limit();
         let now = now();
         if let Some(until) = *locked(&self.rate_limit_until) {
             let wait = until.saturating_duration_since(tokio::time::Instant::now());

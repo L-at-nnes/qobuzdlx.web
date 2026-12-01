@@ -173,7 +173,7 @@ impl Manager {
     /// Bytes written, the configured limit, and when the next usage bucket expires.
     #[must_use]
     pub fn daily_usage(&self) -> (u64, u64, Option<u64>) {
-        let limit = self.inner.settings.get().rate_limit.daily_limit();
+        let limit = self.inner.settings.rate_limit().daily_limit();
         let budget = locked(&self.inner.budget);
         let at = now();
         (budget.used(at), limit, budget.next_reset(at))
@@ -619,7 +619,7 @@ impl Inner {
 
     /// How long to rest if a condition of the long break is reached, which starts the count again.
     pub(super) fn break_due(&self) -> Option<ScheduledBreak> {
-        let limits = self.settings.get().rate_limit;
+        let limits = self.settings.rate_limit();
         let mut quota = locked(&self.quota);
         let condition = quota.condition(&limits)?;
         let duration = limits.break_length.pick();

@@ -2,7 +2,7 @@ use std::io;
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 
-use super::Settings;
+use super::{RateLimit, Settings};
 use crate::storage::{Access, JsonFile};
 
 const FILE_NAME: &str = "settings.json";
@@ -47,6 +47,12 @@ impl SettingsStore {
     #[must_use]
     pub fn get(&self) -> Settings {
         self.read().clone()
+    }
+
+    /// The limits are read separately by the worker between tracks.
+    #[must_use]
+    pub fn rate_limit(&self) -> RateLimit {
+        self.read().rate_limit.clone()
     }
 
     /// Applies `change` and saves the result. The settings only change when the save succeeded, so

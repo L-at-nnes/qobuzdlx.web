@@ -171,7 +171,7 @@ impl Reporter for ItemReporter {
 
     fn break_pending(&self) -> bool {
         locked(&self.inner.quota)
-            .condition(&self.inner.settings.get().rate_limit)
+            .condition(&self.inner.settings.rate_limit())
             .is_some()
     }
 
@@ -190,7 +190,7 @@ impl Reporter for ItemReporter {
     fn reserve_track(&self) -> Option<Gate> {
         use crate::download::progress::WaitReason;
 
-        let limit = self.inner.settings.get().rate_limit.tracks_per_hour;
+        let limit = self.inner.settings.rate_limit().tracks_per_hour;
         locked(&self.inner.pace)
             .reserve(tokio::time::Instant::now(), limit)
             .map(|wait| Gate {
