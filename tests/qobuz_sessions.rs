@@ -82,6 +82,23 @@ async fn a_token_from_the_web_player_signs_in_after_being_checked() {
 }
 
 #[tokio::test]
+async fn credentials_are_cached_across_session_managers() {
+    let server = FakeServer::start().await;
+    server.on_json("/api/track/getFileUrl", json!({}));
+    server.on_json("/api/user/get", json!({ "id": 7 }));
+    let directory = TempDir::new().unwrap();
+
+    let first = Sessions::new(server.client(), directory.path());
+    first.sign_in_with_token("personal-token").await.unwrap();
+    assert_eq!(server.count("/api/track/getFileUrl"), 1);
+    first.sign_out();
+
+    let reopened = Sessions::new(server.client(), directory.path());
+    reopened.sign_in_with_token("personal-token").await.unwrap();
+    assert_eq!(server.count("/api/track/getFileUrl"), 1);
+}
+
+#[tokio::test]
 async fn a_stale_token_is_refused_before_anything_is_kept() {
     let server = FakeServer::start().await;
     server.on("/api/user/get", |_| Reply::error(401, "expired"));

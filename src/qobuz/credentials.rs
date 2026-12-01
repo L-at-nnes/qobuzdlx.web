@@ -159,7 +159,7 @@ impl Client {
             Ok(None) => tracing::warn!(
                 "no app secret of the Qobuz bundle was accepted, trying the known pairs"
             ),
-            Err(error) if error.is_blocked() => return Err(error),
+            Err(error) if error.is_blocked() || error.is_transient() => return Err(error),
             Err(error) => {
                 tracing::warn!(%error, "could not read the Qobuz bundle, trying the known pairs");
             }
@@ -199,7 +199,7 @@ impl Client {
             ));
         };
 
-        for secret in candidate_secrets(&bundle) {
+        for secret in candidate_secrets(&bundle).into_iter().take(3) {
             if self.accepts(&app_id, &secret).await? {
                 return Ok(Some(AppCredentials {
                     app_id,
@@ -230,7 +230,7 @@ impl Client {
             .await
         {
             Ok(_) => Ok(true),
-            Err(error) if error.is_unreachable() => Err(error),
+            Err(error) if error.is_unreachable() || error.is_rate_limited() => Err(error),
             Err(_) => Ok(false),
         }
     }

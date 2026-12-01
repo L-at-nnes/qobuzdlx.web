@@ -2,13 +2,22 @@
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+use tokio::sync::Mutex;
 
 use super::{Account, AppCredentials, Client, Error, Session, SessionCheck, SessionEvent};
 use crate::storage::{Access, JsonFile};
 
 const FILE_NAME: &str = "session.json";
+const APP_FILE_NAME: &str = "credentials.json";
+const NEGATIVE_CACHE: Duration = Duration::from_secs(3600);
+
+#[derive(Debug)]
+struct CredentialsCache {
+    app: Option<AppCredentials>,
+    last_failure: Option<Instant>,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum SignInError {
@@ -39,7 +48,8 @@ pub enum Restored {
 pub struct Sessions {
     client: Client,
     file: JsonFile,
-    credentials: Mutex<Option<AppCredentials>>,
+    credentials_file: JsonFile,
+    credentials: Mutex<CredentialsCache>,
     /// A saved session waits for Qobuz to answer about it.
     restoring: AtomicBool,
 }
@@ -47,25 +57,25 @@ pub struct Sessions {
 impl Sessions {
     #[must_use]
     pub fn new(client: Client, config_dir: &Path) -> Self {
+        let credentials_file = JsonFile::new(config_dir.join(APP_FILE_NAME), Access::OwnerOnly);
+        let credentials = Mutex::new(CredentialsCache {
+            app: credentials_file.load(),
+            last_failure: None,
+        });
         Self {
             client,
             file: JsonFile::new(config_dir.join(FILE_NAME), Access::OwnerOnly),
-            credentials: Mutex::new(None),
+            credentials_file,
+            credentials,
             restoring: AtomicBool::new(false),
         }
     }
 
     /// Uses these app identifiers instead of looking for them on the Qobuz web player.
     #[must_use]
-    pub fn with_credentials(self, credentials: AppCredentials) -> Self {
-        *self.credentials() = Some(credentials);
+    pub fn with_credentials(mut self, credentials: AppCredentials) -> Self {
+        self.credentials.get_mut().app = Some(credentials);
         self
-    }
-
-    fn credentials(&self) -> std::sync::MutexGuard<'_, Option<AppCredentials>> {
-        self.credentials
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The account that is signed in.
@@ -83,15 +93,25 @@ impl Sessions {
 
     /// The identifiers of the web player, found once and kept.
     async fn app_credentials(&self) -> Result<AppCredentials, SignInError> {
-        if let Some(known) = self.credentials().clone() {
-            return Ok(known);
+        let mut cache = self.credentials.lock().await;
+        if let Some(known) = cache.app.as_ref() {
+            return Ok(known.clone());
         }
-        let found = self
-            .client
-            .resolve_app_credentials()
-            .await?
-            .ok_or(SignInError::NoCredentials)?;
-        *self.credentials() = Some(found.clone());
+        if cache
+            .last_failure
+            .is_some_and(|at| at.elapsed() < NEGATIVE_CACHE)
+        {
+            return Err(SignInError::NoCredentials);
+        }
+        let Some(found) = self.client.resolve_app_credentials().await? else {
+            cache.last_failure = Some(Instant::now());
+            return Err(SignInError::NoCredentials);
+        };
+        if let Err(error) = self.credentials_file.save(&found) {
+            tracing::warn!(%error, "the app credentials could not be cached");
+        }
+        cache.last_failure = None;
+        cache.app = Some(found.clone());
         Ok(found)
     }
 
