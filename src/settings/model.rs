@@ -857,7 +857,7 @@ mod tests {
         // A sixth of the 300 s cooldown, doubled each time, ten minutes at most
         assert_eq!(limits.outage_wait(1), Duration::from_secs(50));
         assert_eq!(limits.outage_wait(2), Duration::from_secs(100));
-        assert_eq!(limits.outage_wait(3), Duration::from_secs(40));
+        assert_eq!(limits.outage_wait(3), Duration::from_secs(200));
         assert_eq!(limits.outage_wait(7), RateLimit::OUTAGE_MAX);
         assert_eq!(limits.outage_wait(1000), RateLimit::OUTAGE_MAX);
         assert!(limits.outage_wait(1) < limits.cooldown(1));

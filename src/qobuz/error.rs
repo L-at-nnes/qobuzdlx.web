@@ -277,11 +277,11 @@ mod tests {
 
     #[test]
     fn a_gateway_error_is_unreachable_and_a_refusal_is_not() {
-        for status in [502, 503, 504] {
+        for status in [500, 502, 503, 504] {
             let error = Error::from_response(StatusCode::from_u16(status).unwrap(), "");
             assert!(error.is_unreachable(), "{status}");
         }
-        for status in [400, 401, 404, 429, 500] {
+        for status in [400, 401, 404, 429] {
             let error = Error::from_response(StatusCode::from_u16(status).unwrap(), "");
             assert!(!error.is_unreachable(), "{status}");
         }
