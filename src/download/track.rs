@@ -136,15 +136,11 @@ impl TrackError {
         }
     }
 
-    /// Whether Qobuz refused the file itself, as it does for an account that cannot download: a
-    /// preview instead of the track, or a refusal of the request that is not about the session, the
-    /// rate or a track that does not exist.
+    /// Only previews and explicit account refusals count toward the subscription check.
     fn is_refusal(&self) -> bool {
         match self {
             Self::PreviewOnly => true,
-            Self::Api(error) => error.status().is_some_and(|status| {
-                status.is_client_error() && !matches!(status.as_u16(), 401 | 404 | 408 | 429)
-            }),
+            Self::Api(error) => error.status() == Some(StatusCode::FORBIDDEN),
             _ => false,
         }
     }
