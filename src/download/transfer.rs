@@ -272,7 +272,10 @@ impl Fetcher {
         report: &mut (impl FnMut(Update) + Send),
     ) -> Result<Ended, Error> {
         let resuming = receiving.received > 0;
-        let mut request = self.http.get(url);
+        let mut request = self
+            .http
+            .get(url)
+            .header(header::ACCEPT_ENCODING, "identity");
         if resuming {
             request = request.header(header::RANGE, format!("bytes={}-", receiving.received));
         }
