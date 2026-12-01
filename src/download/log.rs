@@ -5,6 +5,7 @@ use serde::Serialize;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use super::item::now;
 use crate::settings::LogDetail;
 
 /// The log keeps this many lines; when it is full the oldest ones go, a slice at a time (removing
@@ -366,6 +367,7 @@ impl fmt::Display for LogEvent {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct LogLine {
     pub seq: u64,
+    pub at: u64,
     pub level: LogDetail,
     #[serde(flatten)]
     pub event: LogEvent,
@@ -390,6 +392,7 @@ impl Log {
 
         self.lines.push_back(LogLine {
             seq: self.next_seq,
+            at: now(),
             level,
             event,
         });
@@ -417,6 +420,12 @@ impl Log {
             .unwrap_or_default();
         let mut text = format!("# QobuzDLX {version} - {date} - log detail: {detail:?}\n\n");
         for line in &self.lines {
+            if let Ok(date) = OffsetDateTime::from_unix_timestamp(line.at as i64)
+                && let Ok(date) = date.format(&Rfc3339)
+            {
+                text.push_str(&date);
+                text.push(' ');
+            }
             text.push_str(&line.event.to_string());
             text.push('\n');
         }
@@ -549,16 +558,20 @@ mod tests {
         let header = lines.next().unwrap();
         assert!(header.starts_with("# QobuzDLX 2.0.0 - "), "{header}");
         assert!(header.ends_with("log detail: Normal"), "{header}");
-        assert_eq!(
-            lines.collect::<Vec<_>>(),
-            ["", "Checking link...", "Track 7 failed: restricted"]
-        );
+        assert_eq!(lines.next(), Some(""));
+        for message in ["Checking link...", "Track 7 failed: restricted"] {
+            let (at, text) = lines.next().unwrap().split_once(' ').unwrap();
+            assert!(OffsetDateTime::parse(at, &Rfc3339).is_ok());
+            assert_eq!(text, message);
+        }
+        assert_eq!(lines.next(), None);
         assert!(export.ends_with('\n'));
     }
 
     #[test]
     fn events_serialise_with_their_name_and_their_fields_for_the_interface() {
         let line = LogLine {
+            at: 1_700_000_000,
             seq: 4,
             level: LogDetail::Normal,
             event: narration(),
@@ -567,6 +580,7 @@ mod tests {
         let json = serde_json::to_value(&line).unwrap();
 
         assert_eq!(json["seq"], 4);
+        assert_eq!(json["at"], 1_700_000_000);
         assert_eq!(json["level"], "normal");
         assert_eq!(json["event"], "downloading_track");
         assert_eq!(json["number"], 1);

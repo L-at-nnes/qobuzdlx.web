@@ -20,3 +20,17 @@ export function formatAge(seconds: number): string {
 	if (elapsed < 86400) return `${Math.floor(elapsed / 3600)} h`;
 	return `${Math.floor(elapsed / 86400)} d`;
 }
+
+const journalDate = new Intl.DateTimeFormat('en-GB', {
+	day: '2-digit',
+	month: '2-digit',
+	year: 'numeric',
+	hour: '2-digit',
+	minute: '2-digit',
+	second: '2-digit',
+	hourCycle: 'h23'
+});
+
+export function formatJournalDate(seconds: number): string {
+	return journalDate.format(seconds * 1000);
+}

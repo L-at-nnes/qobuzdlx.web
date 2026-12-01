@@ -195,6 +195,7 @@ export type LogLevel = 'errors' | 'normal' | 'detailed';
 /** One line of the log: an event and its fields, which the interface words in its language. */
 export interface LogLine {
 	seq: number;
+	at?: number;
 	level: LogLevel;
 	event: string;
 	[field: string]: unknown;

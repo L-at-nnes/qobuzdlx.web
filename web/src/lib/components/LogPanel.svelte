@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { LOG_EXPORT_URL, api } from '#lib/api.ts';
+	import { formatJournalDate } from '#lib/format.ts';
 	import { describeLog, t } from '#lib/i18n/index.svelte.ts';
 	import { downloads } from '#lib/state/downloads.svelte.ts';
 	import Button from './Button.svelte';
@@ -44,6 +45,11 @@
 			<ol>
 				{#each downloads.log as line (line.seq)}
 					<li class="line {line.level}" class:header={line.event === 'item_started'}>
+						{#if line.at !== undefined}
+							<time class="figures" datetime={new Date(line.at * 1000).toISOString()}>
+								{formatJournalDate(line.at)}
+							</time>
+						{/if}
 						{describeLog(line)}
 					</li>
 				{/each}
@@ -86,6 +92,12 @@
 	.line {
 		overflow-wrap: anywhere;
 		color: var(--text-muted);
+	}
+
+	time {
+		margin-right: var(--space-2);
+		white-space: nowrap;
+		color: var(--text-faint);
 	}
 
 	.header {
