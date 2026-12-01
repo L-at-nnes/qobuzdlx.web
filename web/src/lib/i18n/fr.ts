@@ -228,7 +228,7 @@ export const fr: Record<Key, Message> = {
 	'status.cancelled': 'Annulé',
 
 	'item.unclassified': '{count} ignor?es (historique)',
-	'item.counts': '{downloaded} téléchargées, {skipped} ignorées, {failed} en échec',
+	'item.counts': '{downloaded} téléchargées, {already_there} déjà présentes, {unavailable} indisponibles, {failed} en échec',
 	'item.retry': 'Télécharger à nouveau',
 	'item.retryFailures': 'Relancer ce qui a échoué',
 	'item.moveUp': 'Monter',
@@ -262,7 +262,7 @@ export const fr: Record<Key, Message> = {
 	'log.quality_failed': '{quality} a échoué après {attempts} tentatives : {error}',
 	'log.track_transfer': 'Reçu en {quality}, {megabytes} Mo à {megabytes_per_second} Mo/s',
 	'log.done': 'Terminé',
-	'log.item_summary': '{downloaded} téléchargées, {skipped} ignorées, {failed} en échec',
+	'log.item_summary': '{downloaded} téléchargées, {already_there} déjà présentes, {unavailable} indisponibles, {failed} en échec',
 	'log.complete': 'Terminé',
 	'log.aborted': 'Annulé',
 	'log.queue_drained': 'La file est terminée',
@@ -470,9 +470,9 @@ export const fr: Record<Key, Message> = {
 	'settings.rate.speed.label': 'Vitesse maximale, en Mo/s',
 	'settings.rate.speed.hint':
 		"Ce que reçoivent ensemble toutes les pistes téléchargées en même temps, un mégaoctet valant un million d'octets. 0 veut dire sans limite. Une vitesse plus basse évite aussi qu'une connexion rapide ne vide un serveur par rafales.",
-	'settings.rate.daily.usage': '{used} Go utilis?s sur {limit} Go ces derni?res 24 heures.',
-	'settings.rate.daily.usageUnlimited': '{used} Go utilis?s ces derni?res 24 heures.',
-	'settings.rate.daily.reset': 'Le quota commence ? se lib?rer le {time}.',
+	'settings.rate.daily.usage': '{used} Go utilisés sur {limit} Go ces dernières 24 heures.',
+	'settings.rate.daily.usageUnlimited': '{used} Go utilisés ces dernières 24 heures.',
+	'settings.rate.daily.reset': 'Le quota commence à se libérer le {time}.',
 	'settings.rate.daily.usageError': 'Le compteur est temporairement indisponible.',
 	'settings.rate.daily.label': 'Maximum écrit en 24 heures, en Go',
 	'settings.rate.daily.hint':
@@ -525,7 +525,7 @@ export const fr: Record<Key, Message> = {
 	'downloads.wait.quiet_hours': 'Heures calmes. Reprise à {time}.',
 	'downloads.wait.unreachable':
 		"Qobuz est injoignable. Rien n'est mis en échec : nouvel essai à {time}.",
-	'log.resumeAt': 'Reprise pr?vue le {time}.',
+	'log.resumeAt': 'Reprise prévue le {time}.',
 	'log.rate_limited': 'Qobuz a demandé de ralentir : attente de {seconds} s, puis nouvel essai.',
 	'log.qobuz_unreachable':
 		"{error}. Rien n'est mis en échec : nouvel essai dans {seconds} s.",

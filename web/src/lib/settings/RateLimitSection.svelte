@@ -43,7 +43,7 @@
 		};
 	});
 
-	const gigabytes = (bytes: number) => formatNumber(bytes / 1e9, { maximumFractionDigits: 3 });
+	const usageGigabytes = (bytes: number) => formatNumber(bytes / 1e9, { maximumFractionDigits: 3 });
 
 	/** What a starting point sets: the waits and the breaks. The speed, daily and quiet-hours limits are not part of it. */
 	type ProfileLimits = Omit<RateLimit, 'max_speed_mb' | 'daily_limit_gb' | 'quiet_hours'>;
@@ -354,8 +354,8 @@
 		{#if usage && !usageUnavailable}
 			<p class="muted hint figures">
 				{usage.limit_bytes > 0
-					? t('settings.rate.daily.usage', { used: gigabytes(usage.used_bytes), limit: gigabytes(usage.limit_bytes) })
-					: t('settings.rate.daily.usageUnlimited', { used: gigabytes(usage.used_bytes) })}
+					? t('settings.rate.daily.usage', { used: usageGigabytes(usage.used_bytes), limit: usageGigabytes(usage.limit_bytes) })
+					: t('settings.rate.daily.usageUnlimited', { used: usageGigabytes(usage.used_bytes) })}
 				{#if usage.next_reset_at !== null}
 					{t('settings.rate.daily.reset', { time: formatJournalDate(usage.next_reset_at) })}
 				{/if}

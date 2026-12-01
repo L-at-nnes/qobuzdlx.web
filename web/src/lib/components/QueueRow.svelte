@@ -37,7 +37,7 @@
 							failed: failedCount
 						})}
 						{#if unclassified > 0}
-							? {t('item.unclassified', { count: unclassified })}
+							· {t('item.unclassified', { count: unclassified })}
 						{/if}
 					</span>
 				{/if}

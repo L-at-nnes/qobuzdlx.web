@@ -94,7 +94,7 @@ export function describeLog(line: LogLine): string {
 	}
 	let message = t(key, fields);
 	if (line.event === 'item_summary' && typeof line.unclassified === 'number' && line.unclassified > 0) {
-		message += ` ? ${t('item.unclassified', { count: line.unclassified })}`;
+		message += ` · ${t('item.unclassified', { count: line.unclassified })}`;
 	}
 	if (typeof line.at === 'number' && typeof line.seconds === 'number') {
 		return `${message} ${t('log.resumeAt', { time: formatJournalDate(line.at + line.seconds) })}`;

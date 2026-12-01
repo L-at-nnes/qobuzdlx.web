@@ -569,10 +569,14 @@ mod tests {
         assert!(header.starts_with("# QobuzDLX 2.0.0 - "), "{header}");
         assert!(header.ends_with("log detail: Normal"), "{header}");
         assert_eq!(lines.next(), Some(""));
-        for message in ["Checking link...", "Track 7 failed: restricted"] {
+        for line in log.lines() {
             let (at, text) = lines.next().unwrap().split_once(' ').unwrap();
-            assert!(OffsetDateTime::parse(at, &Rfc3339).is_ok());
-            assert_eq!(text, message);
+            let expected = OffsetDateTime::from_unix_timestamp(line.at as i64)
+                .unwrap()
+                .format(&Rfc3339)
+                .unwrap();
+            assert_eq!(at, expected);
+            assert_eq!(text, line.event.to_string());
         }
         assert_eq!(lines.next(), None);
         assert!(export.ends_with('\n'));

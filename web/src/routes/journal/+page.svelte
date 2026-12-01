@@ -4,7 +4,7 @@
 </script>
 
 <svelte:head>
-	<title>{t('log.title')} ? {t('app.name')}</title>
+	<title>{t('log.title')} · {t('app.name')}</title>
 </svelte:head>
 
 <LogPanel />
