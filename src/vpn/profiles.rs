@@ -198,6 +198,22 @@ impl Profiles {
         })
     }
 
+    /// Adds a configuration that comes from outside (a file the operator mounted) unless it is
+    /// already there, and says whether it was new.
+    pub fn import(&self, name: &str, text: &str) -> Result<bool, ProfileError> {
+        let text = text.trim();
+        if self
+            .lock()
+            .profiles
+            .iter()
+            .any(|stored| stored.config == text)
+        {
+            return Ok(false);
+        }
+        self.add(Some(name), text)?;
+        Ok(true)
+    }
+
     pub fn remove(&self, id: &str) -> Result<(), ProfileError> {
         self.update(|state| {
             let before = state.profiles.len();
@@ -462,6 +478,27 @@ mod tests {
         assert!(reopened.enabled());
         assert_eq!(reopened.list()[0].name, "home");
         assert!(reopened.selected().is_some());
+    }
+
+    #[test]
+    fn a_configuration_from_a_file_is_imported_once() {
+        let (profiles, _directory) = store();
+        let text = config("203.0.113.7:51820");
+
+        assert!(profiles.import("file", &text).unwrap());
+        assert!(!profiles.import("file", &text).unwrap());
+        assert!(
+            !profiles
+                .import(
+                    "file",
+                    &format!(
+                        "{text}
+"
+                    )
+                )
+                .unwrap()
+        );
+        assert_eq!(profiles.list().len(), 1);
     }
 
     #[test]

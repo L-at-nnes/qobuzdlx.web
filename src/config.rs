@@ -43,6 +43,9 @@ pub struct RuntimeConfig {
     /// Mark the unlock cookie `Secure` (`COOKIE_SECURE=true`). Only for deployments served over
     /// HTTPS: browsers refuse a `Secure` cookie on plain HTTP.
     pub cookie_secure: bool,
+    /// A `WireGuard` configuration file to use as a VPN server (`WIREGUARD_CONFIG`). The VPN is
+    /// switched on the first time the file is read.
+    pub wireguard_config: Option<PathBuf>,
 }
 
 impl RuntimeConfig {
@@ -91,6 +94,7 @@ impl RuntimeConfig {
             allow_open: non_empty("ALLOW_OPEN").as_deref() == Some("1"),
             cookie_secure: non_empty("COOKIE_SECURE")
                 .is_some_and(|value| value.eq_ignore_ascii_case("true")),
+            wireguard_config: non_empty("WIREGUARD_CONFIG").map(PathBuf::from),
         })
     }
 }
@@ -103,6 +107,23 @@ mod tests {
     fn config(pairs: &[(&str, &str)]) -> Result<RuntimeConfig, ConfigError> {
         let env: HashMap<_, _> = pairs.iter().copied().collect();
         RuntimeConfig::from_lookup(|name| env.get(name).map(|value| (*value).to_owned()))
+    }
+
+    #[test]
+    fn a_wireguard_file_is_optional() {
+        assert_eq!(config(&[]).unwrap().wireguard_config, None);
+        assert_eq!(
+            config(&[("WIREGUARD_CONFIG", "")])
+                .unwrap()
+                .wireguard_config,
+            None
+        );
+        assert_eq!(
+            config(&[("WIREGUARD_CONFIG", "/config/wg0.conf")])
+                .unwrap()
+                .wireguard_config,
+            Some(PathBuf::from("/config/wg0.conf"))
+        );
     }
 
     #[test]
