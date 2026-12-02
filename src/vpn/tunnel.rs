@@ -5,6 +5,7 @@
 //! requests: they never leave from the real address.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -123,6 +124,8 @@ impl Running {
 
 #[derive(Default)]
 struct Live {
+    /// A connection is being made: the answer to a click comes before it is done.
+    connecting: bool,
     running: Option<Running>,
     failure: Option<Failure>,
     exit: Option<Exit>,
@@ -136,6 +139,8 @@ struct Inner {
     live: Mutex<Live>,
     /// One connection change at a time.
     changing: tokio::sync::Mutex<()>,
+    /// Counts the connections asked for, so that one that is no longer wanted gives up.
+    generation: AtomicU64,
     handshake_timeout: Duration,
     lookup_timeout: Duration,
 }
@@ -173,6 +178,7 @@ impl Vpn {
                 client,
                 live: Mutex::default(),
                 changing: tokio::sync::Mutex::new(()),
+                generation: AtomicU64::new(0),
                 handshake_timeout,
                 lookup_timeout,
             }),
@@ -207,7 +213,7 @@ impl Vpn {
     pub fn status(&self) -> Status {
         let enabled = self.inner.profiles.enabled();
         let live = self.live();
-        let (phase, server, handshake_age, connected) = match &live.running {
+        let (mut phase, server, handshake_age, connected) = match &live.running {
             None if enabled && self.inner.changing.try_lock().is_err() => {
                 (Phase::Connecting, None, None, None)
             }
@@ -230,6 +236,9 @@ impl Vpn {
                 )
             }
         };
+        if enabled && live.connecting {
+            phase = Phase::Connecting;
+        }
         Status {
             enabled,
             phase,
@@ -245,16 +254,40 @@ impl Vpn {
         }
     }
 
-    /// Switches the VPN on and connects to the server in use.
-    pub async fn enable(&self) -> Result<Status, ProfileError> {
+    /// Switches the VPN on and starts connecting to the server in use. The answer comes at once,
+    /// saying it is connecting; [`Vpn::settled`] waits for the outcome.
+    pub fn enable(&self) -> Result<Status, ProfileError> {
         self.inner.profiles.set_enabled(true)?;
-        self.connect().await;
+        self.reconnect();
         Ok(self.status())
+    }
+
+    /// Starts connecting in the background, to the server in use.
+    pub fn reconnect(&self) {
+        self.live().connecting = true;
+        let vpn = self.clone();
+        tokio::spawn(async move {
+            vpn.connect().await;
+        });
+    }
+
+    /// Waits until no connection is being made, and says where things stand.
+    pub async fn settled(&self) -> Status {
+        loop {
+            let busy = self.live().connecting || self.inner.changing.try_lock().is_err();
+            if !busy {
+                return self.status();
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
 
     /// Switches the VPN off: requests go out directly again.
     pub async fn disable(&self) -> Result<Status, ProfileError> {
+        // A connection that is being made gives up, and does not hold the lock for long
+        self.inner.generation.fetch_add(1, Ordering::SeqCst);
         let _changing = self.inner.changing.lock().await;
+        self.live().connecting = false;
         self.inner.profiles.set_enabled(false)?;
         if let Some(running) = self.live().running.take() {
             running.stop();
@@ -270,18 +303,18 @@ impl Vpn {
 
     /// Disconnects and connects again, to the next server of the list when there is one. The last
     /// exit stays shown until the new one is known.
-    pub async fn change(&self) -> Result<Status, ProfileError> {
+    pub fn change(&self) -> Result<Status, ProfileError> {
         self.inner.profiles.advance()?;
         self.inner.profiles.set_enabled(true)?;
-        self.connect().await;
+        self.reconnect();
         Ok(self.status())
     }
 
     /// Uses another server of the list, connecting to it when the VPN is on.
-    pub async fn choose(&self, id: &str) -> Result<Status, ProfileError> {
+    pub fn choose(&self, id: &str) -> Result<Status, ProfileError> {
         self.inner.profiles.select(id)?;
         if self.inner.profiles.enabled() {
-            self.connect().await;
+            self.reconnect();
         }
         Ok(self.status())
     }
@@ -307,7 +340,23 @@ impl Vpn {
     /// Starts the tunnel and waits for the handshake. Never returns an error: the outcome is in
     /// [`Vpn::status`].
     pub async fn connect(&self) {
+        let generation = self.inner.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        self.live().connecting = true;
         let _changing = self.inner.changing.lock().await;
+        if self.superseded(generation) {
+            return;
+        }
+        self.connect_to_selected(generation).await;
+        if !self.superseded(generation) {
+            self.live().connecting = false;
+        }
+    }
+
+    fn superseded(&self, generation: u64) -> bool {
+        self.inner.generation.load(Ordering::SeqCst) != generation
+    }
+
+    async fn connect_to_selected(&self, generation: u64) {
         if let Some(running) = self.live().running.take() {
             running.stop();
         }
@@ -325,7 +374,7 @@ impl Vpn {
             Ok(running) => {
                 let engine = running.engine.clone();
                 self.live().running = Some(running);
-                self.await_handshake(&engine).await;
+                self.await_handshake(&engine, generation).await;
             }
             Err(failure) => self.fail(failure),
         }
@@ -425,9 +474,12 @@ impl Vpn {
         })
     }
 
-    async fn await_handshake(&self, engine: &EngineHandle) {
+    async fn await_handshake(&self, engine: &EngineHandle, generation: u64) {
         let deadline = Instant::now() + self.inner.handshake_timeout;
         while !engine.is_up() {
+            if self.superseded(generation) {
+                return;
+            }
             if Instant::now() >= deadline {
                 self.live().failure = Some(Failure::Handshake);
                 tracing::warn!("the VPN server did not answer");
@@ -440,7 +492,11 @@ impl Vpn {
         }
         tracing::info!("the VPN is connected");
 
-        if let Some(exit) = self.look_up_exit().await {
+        let exit = self.look_up_exit().await;
+        if self.superseded(generation) {
+            return;
+        }
+        if let Some(exit) = exit {
             self.live().exit = Some(exit);
         }
         // The first answer of Qobuz is worth having without anyone asking

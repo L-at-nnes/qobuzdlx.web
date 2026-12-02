@@ -155,7 +155,7 @@ async fn a_vpn_that_was_never_set_up_is_off() {
 async fn the_vpn_cannot_be_switched_on_without_a_server() {
     let fixture = fixture().await;
 
-    assert!(fixture.vpn.enable().await.is_err());
+    assert!(fixture.vpn.enable().is_err());
     assert_eq!(fixture.vpn.status().phase, Phase::Off);
 }
 
@@ -170,7 +170,13 @@ async fn a_server_that_does_not_answer_fails_and_nothing_goes_out_directly() {
         .add(Some("silent"), &silent_server_config())
         .unwrap();
 
-    let status = fixture.vpn.enable().await.unwrap();
+    let started = fixture.vpn.enable().unwrap();
+    assert_eq!(
+        started.phase,
+        Phase::Connecting,
+        "the answer comes before the end"
+    );
+    let status = fixture.vpn.settled().await;
 
     assert!(status.enabled);
     assert_eq!(status.phase, Phase::Failed);
@@ -191,7 +197,8 @@ async fn switching_the_vpn_off_sends_requests_directly_again() {
         .server
         .on_json("/api/track/get", json!({ "id": 7, "title": "Song" }));
     fixture.profiles.add(None, &silent_server_config()).unwrap();
-    fixture.vpn.enable().await.unwrap();
+    fixture.vpn.enable().unwrap();
+    fixture.vpn.settled().await;
     assert!(fixture.client.track(7).await.is_err());
 
     let status = fixture.vpn.disable().await.unwrap();
@@ -207,7 +214,8 @@ async fn a_server_that_answers_the_handshake_connects() {
     let (text, _responder) = answering_config();
     fixture.profiles.add(Some("alpine"), &text).unwrap();
 
-    let status = fixture.vpn.enable().await.unwrap();
+    fixture.vpn.enable().unwrap();
+    let status = fixture.vpn.settled().await;
 
     assert_eq!(status.phase, Phase::Connected, "{status:?}");
     assert_eq!(status.failure, None);
@@ -222,10 +230,12 @@ async fn changing_server_goes_to_the_next_one_and_reconnects() {
     let (second, _second_server) = answering_config();
     fixture.profiles.add(Some("one"), &first).unwrap();
     fixture.profiles.add(Some("two"), &second).unwrap();
-    fixture.vpn.enable().await.unwrap();
+    fixture.vpn.enable().unwrap();
+    fixture.vpn.settled().await;
     assert_eq!(fixture.vpn.status().server.unwrap().name, "one");
 
-    let status = fixture.vpn.change().await.unwrap();
+    fixture.vpn.change().unwrap();
+    let status = fixture.vpn.settled().await;
 
     assert_eq!(status.phase, Phase::Connected, "{status:?}");
     assert_eq!(status.server.unwrap().name, "two");
@@ -253,4 +263,21 @@ async fn a_test_that_gets_an_answer_says_reachable() {
         .on_json("/api/genre/list", json!({ "genres": { "items": [] } }));
 
     assert_eq!(fixture.vpn.test_qobuz().await, Verdict::Reachable);
+}
+
+#[tokio::test]
+async fn switching_off_while_connecting_does_not_wait_for_the_server() {
+    let fixture = fixture().await;
+    fixture.profiles.add(None, &silent_server_config()).unwrap();
+    fixture.vpn.enable().unwrap();
+
+    let started = std::time::Instant::now();
+    let status = fixture.vpn.disable().await.unwrap();
+
+    assert!(
+        started.elapsed() < Duration::from_millis(1000),
+        "it waited for the handshake"
+    );
+    assert_eq!(status.phase, Phase::Off);
+    assert!(!status.enabled);
 }

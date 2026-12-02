@@ -74,7 +74,7 @@ async fn switch(
                 "add a WireGuard server before switching the VPN on",
             ));
         }
-        state.vpn.enable().await.map_err(|error| problem(&error))?;
+        state.vpn.enable().map_err(|error| problem(&error))?;
     } else {
         state.vpn.disable().await.map_err(|error| problem(&error))?;
     }
@@ -114,7 +114,7 @@ async fn remove_server(
         state.vpn.disable().await.map_err(|error| problem(&error))?;
     } else if was_enabled && was_selected {
         // Another server takes its place
-        state.vpn.connect().await;
+        state.vpn.reconnect();
     }
     Ok(Json(overview_of(&state)))
 }
@@ -131,7 +131,6 @@ async fn choose_server(
     state
         .vpn
         .choose(&choice.id)
-        .await
         .map_err(|error| problem(&error))?;
     Ok(Json(overview_of(&state)))
 }
@@ -144,7 +143,7 @@ async fn change_server(State(state): State<AppState>) -> ApiResult<Json<Overview
             "add a WireGuard server first",
         ));
     }
-    state.vpn.change().await.map_err(|error| problem(&error))?;
+    state.vpn.change().map_err(|error| problem(&error))?;
     Ok(Json(overview_of(&state)))
 }
 
