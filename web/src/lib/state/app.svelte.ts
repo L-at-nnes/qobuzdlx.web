@@ -2,6 +2,7 @@ import { ApiError, api, onApiError } from '#lib/api.ts';
 import { locale } from '#lib/i18n/index.svelte.ts';
 import type { AccessStatus, Account, Settings } from '#lib/types.ts';
 import { downloads } from './downloads.svelte';
+import { vpn } from './vpn.svelte';
 
 /**
  * Where the application stands before anything else is shown:
@@ -65,6 +66,7 @@ class AppState {
 		if (settings.language) locale.set(settings.language);
 		// The queue is followed signed in or not: it waits for a session, and says so
 		downloads.connect();
+		vpn.start();
 
 		if (!session.signed_in) {
 			this.account = null;
@@ -120,6 +122,7 @@ class AppState {
 	private lockLocally() {
 		clearInterval(this.watch);
 		downloads.disconnect();
+		vpn.stop();
 		this.settings = null;
 		this.phase = 'locked';
 	}

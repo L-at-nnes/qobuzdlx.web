@@ -15,7 +15,8 @@ import type {
 	Settings,
 	TemplatePreview,
 	TrackItem,
-	Verdict
+	Verdict,
+	VpnOverview
 } from './types';
 
 /** What the server answers when a request goes wrong: a code to translate, a message in English. */
@@ -150,7 +151,20 @@ export const api = {
 	saveSettings: (settings: Settings) => put<Settings>('/api/settings', settings),
 	previewTemplates: (settings: Settings) =>
 		post<TemplatePreview>('/api/settings/preview', settings),
-	checkConfiguration: () => get<Verdict[]>('/api/settings/check')
+	checkConfiguration: () => get<Verdict[]>('/api/settings/check'),
+
+	// ─── VPN ───
+	vpn: () => get<VpnOverview>('/api/vpn'),
+	/** Switching on connects, and the answer comes when it has worked or failed. */
+	vpnSwitch: (enabled: boolean) => put<VpnOverview>('/api/vpn', { enabled }),
+	vpnAddServer: (config: string, name?: string) =>
+		post<VpnOverview>('/api/vpn/servers', { config, name: name || undefined }),
+	vpnRemoveServer: (id: string) => del<VpnOverview>(`/api/vpn/servers/${encodeURIComponent(id)}`),
+	vpnChooseServer: (id: string) => put<VpnOverview>('/api/vpn/server', { id }),
+	/** Disconnects and connects again, to the next server of the list when there is one. */
+	vpnChange: () => post<VpnOverview>('/api/vpn/change'),
+	/** Asks Qobuz through the VPN and keeps the answer. */
+	vpnTest: () => post<VpnOverview>('/api/vpn/test')
 };
 
 /** Where the log is downloaded from. */

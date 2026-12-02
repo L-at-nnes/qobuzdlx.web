@@ -191,6 +191,46 @@ export interface Progress {
 	} | null;
 }
 
+export type VpnPhase = 'off' | 'connecting' | 'connected' | 'failed';
+export type VpnFailure = 'no_server' | 'resolve' | 'start' | 'handshake';
+export type VpnVerdict = 'reachable' | 'blocked' | 'unreachable';
+
+/** Where this machine appears to be on the Internet, through the VPN. */
+export interface VpnExit {
+	ip: string;
+	country: string | null;
+	region: string | null;
+	city: string | null;
+	network: string | null;
+}
+
+export interface VpnStatus {
+	/** The user switched the VPN on. */
+	enabled: boolean;
+	phase: VpnPhase;
+	failure: VpnFailure | null;
+	server: { id: string; name: string; endpoint: string } | null;
+	/** The last known exit, kept after a disconnection. */
+	exit: VpnExit | null;
+	handshake_age_seconds: number | null;
+	connected_seconds: number | null;
+	/** What Qobuz answered the last time it was asked through the VPN. */
+	qobuz: { verdict: VpnVerdict; age_seconds: number } | null;
+}
+
+export interface VpnServer {
+	id: string;
+	name: string;
+	endpoint: string;
+	address: string;
+}
+
+export interface VpnOverview {
+	status: VpnStatus;
+	servers: VpnServer[];
+	selected: string | null;
+}
+
 export interface Enqueued {
 	added: number;
 	requeued: number;
