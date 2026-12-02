@@ -124,7 +124,7 @@ Qobuz password sign-in uses a form POST. If the endpoint returns 404 or 405, it 
 
 ### From source
 
-You need Rust (1.88 or newer) and Node.js (22 or newer).
+You need Rust (1.88 or newer) and Node.js (22 or newer). The network layer imitates a browser's TLS handshake with BoringSSL, which is compiled with the project: install CMake and Clang (`libclang`), plus NASM on Windows. On Windows, build from a short path or set `CARGO_TARGET_DIR` to one (`C:	`), because MSBuild fails on paths longer than 260 characters.
 
 ```bash
 cd web && npm ci && npm run build && cd ..
