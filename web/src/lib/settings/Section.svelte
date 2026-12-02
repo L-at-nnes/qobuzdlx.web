@@ -23,7 +23,7 @@
 		gap: var(--space-4);
 		padding: var(--space-5) 0;
 		border-bottom: 1px solid var(--line-soft);
-		scroll-margin-top: calc(var(--bar-height) + var(--space-3));
+		scroll-margin-top: calc(var(--bar-height) + var(--band-height, 0px) + var(--space-3));
 	}
 
 	header {

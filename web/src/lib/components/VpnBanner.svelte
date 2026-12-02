@@ -11,6 +11,14 @@
 	const exit = $derived(vpn.status.exit);
 	const where = $derived(exit ? place(exit, locale.current) : '');
 
+	// What sticks under the bar takes room: what sticks below it (the menu of the settings, the
+	// anchors) keeps clear of it by this much
+	let height = $state(0);
+	$effect(() => {
+		document.documentElement.style.setProperty('--band-height', `${kind ? height : 0}px`);
+		return () => document.documentElement.style.removeProperty('--band-height');
+	});
+
 	async function act(action: 'change' | 'switch') {
 		try {
 			await vpn.run(action, () => (action === 'change' ? api.vpnChange() : api.vpnSwitch(true)));
@@ -21,7 +29,7 @@
 </script>
 
 {#if kind}
-	<div class="band {kind}" role={kind === 'connected' ? 'status' : 'alert'}>
+	<div class="band {kind}" role={kind === 'connected' ? 'status' : 'alert'} bind:offsetHeight={height}>
 		<div class="inner">
 			<Icon name={kind === 'connected' ? 'shield' : kind === 'connecting' ? 'loader' : 'warning'} size={17} />
 			<span class="words">
@@ -41,11 +49,11 @@
 			</span>
 			<span class="actions">
 				{#if kind === 'blocked'}
-					<Button size="sm" variant="quiet" icon="retry" loading={vpn.busy === 'change'} onclick={() => act('change')}>
+					<Button size="sm" variant="quiet" icon="retry" loading={vpn.busy === 'change'} disabled={vpn.working} onclick={() => act('change')}>
 						{t('vpn.change')}
 					</Button>
 				{:else if kind === 'failed'}
-					<Button size="sm" variant="quiet" icon="retry" loading={vpn.busy === 'switch'} onclick={() => act('switch')}>
+					<Button size="sm" variant="quiet" icon="retry" loading={vpn.busy === 'switch'} disabled={vpn.working} onclick={() => act('switch')}>
 						{t('vpn.retry')}
 					</Button>
 				{/if}
@@ -58,7 +66,11 @@
 {/if}
 
 <style>
+	/* Under the bar, and kept there: whoever scrolls still sees where the requests come from */
 	.band {
+		position: sticky;
+		top: var(--bar-height);
+		z-index: 15;
 		border-bottom: 1px solid var(--line-soft);
 		font-size: var(--text-sm);
 	}

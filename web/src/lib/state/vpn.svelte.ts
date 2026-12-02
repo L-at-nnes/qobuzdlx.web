@@ -3,6 +3,8 @@ import type { VpnOverview, VpnStatus } from '#lib/types.ts';
 
 /** How often the state is asked for, so that the band follows a tunnel that drops or comes back. */
 const REFRESH_MS = 10_000;
+/** While a connection is being made, the outcome is waited for closely. */
+const CONNECTING_MS = 1_000;
 
 const off: VpnStatus = {
 	enabled: false,
@@ -20,24 +22,38 @@ class VpnState {
 	/** Something is being done that waits for the server (connecting, changing, testing). */
 	busy = $state<'switch' | 'change' | 'test' | null>(null);
 
-	private timer: ReturnType<typeof setInterval> | undefined;
+	private timer: ReturnType<typeof setTimeout> | undefined;
+	private running = false;
 
 	get status(): VpnStatus {
 		return this.overview.status;
 	}
 
+	/** A request is in flight, or a connection is being made: nothing else should be started. */
+	get working(): boolean {
+		return this.busy !== null || this.status.phase === 'connecting';
+	}
+
 	/** Reads the state, and keeps reading it while the application is open. */
 	start() {
-		void this.refresh();
-		clearInterval(this.timer);
-		this.timer = setInterval(() => {
-			if (!this.busy && !document.hidden) void this.refresh();
-		}, REFRESH_MS);
+		this.running = true;
+		void this.refresh().finally(() => this.schedule());
 	}
 
 	stop() {
-		clearInterval(this.timer);
+		this.running = false;
+		clearTimeout(this.timer);
 		this.overview = { status: off, servers: [], selected: null };
+	}
+
+	private schedule() {
+		clearTimeout(this.timer);
+		if (!this.running) return;
+		const wait = this.status.phase === 'connecting' ? CONNECTING_MS : REFRESH_MS;
+		this.timer = setTimeout(() => {
+			const read = !this.busy && !document.hidden ? this.refresh() : Promise.resolve();
+			void read.finally(() => this.schedule());
+		}, wait);
 	}
 
 	async refresh() {
@@ -55,6 +71,8 @@ class VpnState {
 			this.overview = await action();
 		} finally {
 			this.busy = null;
+			// An answer that says it is connecting makes the next reading come sooner
+			if (this.running) this.schedule();
 		}
 	}
 

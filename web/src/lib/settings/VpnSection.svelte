@@ -25,7 +25,8 @@
 
 	// What the server says is the truth: the switch follows it
 	$effect(() => {
-		enabled = status.enabled;
+		const actual = status.enabled;
+		if (vpn.busy === null) enabled = actual;
 	});
 
 	function explain(failure: unknown): string {
@@ -98,7 +99,7 @@
 			bind:checked={enabled}
 			label={t('vpn.use')}
 			hint={t('vpn.use.hint')}
-			disabled={vpn.busy !== null}
+			disabled={vpn.working}
 			onchange={toggle}
 		/>
 	{/if}
@@ -122,47 +123,49 @@
 				<p class="meta">{t('vpn.blocked.explain')}</p>
 			{/if}
 
-			<dl>
-				{#if status.server}
-					<dt>{t('vpn.server')}</dt>
-					<dd>{status.server.name} <span class="muted figures">· {status.server.endpoint}</span></dd>
-				{/if}
-				{#if exit}
-					<dt>{status.phase === 'connected' ? t('vpn.ip') : t('vpn.ip.last')}</dt>
-					<dd class="figures">{exit.ip}</dd>
-					{#if place(exit, locale.current)}
-						<dt>{t('vpn.place')}</dt>
-						<dd>{place(exit, locale.current)}</dd>
+			{#if status.server || exit || status.qobuz}
+				<dl>
+					{#if status.server}
+						<dt>{t('vpn.server')}</dt>
+						<dd>{status.server.name} <span class="muted figures">· {status.server.endpoint}</span></dd>
 					{/if}
-					{#if exit.network}
-						<dt>{t('vpn.network')}</dt>
-						<dd>{exit.network}</dd>
+					{#if exit}
+						<dt>{status.phase === 'connected' ? t('vpn.ip') : t('vpn.ip.last')}</dt>
+						<dd class="figures">{exit.ip}</dd>
+						{#if place(exit, locale.current)}
+							<dt>{t('vpn.place')}</dt>
+							<dd>{place(exit, locale.current)}</dd>
+						{/if}
+						{#if exit.network}
+							<dt>{t('vpn.network')}</dt>
+							<dd>{exit.network}</dd>
+						{/if}
 					{/if}
-				{/if}
-				{#if status.phase === 'connected'}
-					{#if status.handshake_age_seconds !== null}
-						<dt>{t('vpn.handshake')}</dt>
-						<dd class="figures">{t('vpn.seconds', { count: status.handshake_age_seconds })}</dd>
+					{#if status.phase === 'connected'}
+						{#if status.handshake_age_seconds !== null}
+							<dt>{t('vpn.handshake')}</dt>
+							<dd class="figures">{t('vpn.seconds', { count: status.handshake_age_seconds })}</dd>
+						{/if}
+						{#if status.connected_seconds !== null}
+							<dt>{t('vpn.connectedFor')}</dt>
+							<dd class="figures">{formatAge(status.connected_seconds)}</dd>
+						{/if}
 					{/if}
-					{#if status.connected_seconds !== null}
-						<dt>{t('vpn.connectedFor')}</dt>
-						<dd class="figures">{formatAge(status.connected_seconds)}</dd>
+					{#if status.qobuz}
+						<dt>Qobuz</dt>
+						<dd class="verdict {status.qobuz.verdict}">
+							{t(`vpn.qobuz.${status.qobuz.verdict}` as 'vpn.qobuz.reachable')}
+							<span class="muted figures">· {formatAge(status.qobuz.age_seconds)}</span>
+						</dd>
 					{/if}
-				{/if}
-				{#if status.qobuz}
-					<dt>Qobuz</dt>
-					<dd class="verdict {status.qobuz.verdict}">
-						{t(`vpn.qobuz.${status.qobuz.verdict}` as 'vpn.qobuz.reachable')}
-						<span class="muted figures">· {formatAge(status.qobuz.age_seconds)}</span>
-					</dd>
-				{/if}
-			</dl>
+				</dl>
+			{/if}
 
 			<div class="actions">
-				<Button variant="quiet" icon="retry" loading={vpn.busy === 'change'} disabled={vpn.busy !== null} onclick={change}>
+				<Button variant="quiet" icon="retry" loading={vpn.busy === 'change'} disabled={vpn.working} onclick={change}>
 					{servers.length > 1 ? t('vpn.change') : t('vpn.reconnect')}
 				</Button>
-				<Button variant="quiet" icon="globe" loading={vpn.busy === 'test'} disabled={vpn.busy !== null} onclick={test}>
+				<Button variant="quiet" icon="globe" loading={vpn.busy === 'test'} disabled={vpn.working} onclick={test}>
 					{t('vpn.test')}
 				</Button>
 			</div>
@@ -180,7 +183,7 @@
 					{#if vpn.overview.selected === server.id}
 						<span class="inuse"><Icon name="check" size={15} />{t('vpn.inUse')}</span>
 					{:else}
-						<Button size="sm" variant="quiet" disabled={vpn.busy !== null} onclick={() => choose(server.id)}>
+						<Button size="sm" variant="quiet" disabled={vpn.working} onclick={() => choose(server.id)}>
 							{t('vpn.use.server')}
 						</Button>
 					{/if}

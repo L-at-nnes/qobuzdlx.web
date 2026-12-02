@@ -112,7 +112,7 @@
 
 	.sections {
 		position: sticky;
-		top: calc(var(--bar-height) + var(--space-5));
+		top: calc(var(--bar-height) + var(--band-height, 0px) + var(--space-5));
 		display: grid;
 		gap: 2px;
 	}
