@@ -8,6 +8,7 @@ use qobuzdlx::download::{Manager, ManagerConfig, Tuning};
 use qobuzdlx::extensions::Extensions;
 use qobuzdlx::qobuz::Sessions;
 use qobuzdlx::settings::{Quality, RateLimit, SettingsStore};
+use qobuzdlx::vpn::{Profiles, Vpn};
 use qobuzdlx::web::{self, AppState, Shared};
 use reqwest::header::HeaderMap;
 use serde_json::Value;
@@ -59,6 +60,7 @@ impl TestApp {
             },
             extensions: Extensions::default(),
         });
+        let vpn = Vpn::new(Profiles::open(config.path()), client.clone());
         let state = AppState::new(Shared {
             version: "test",
             config_dir: config.path().to_path_buf(),
@@ -71,6 +73,7 @@ impl TestApp {
             settings,
             downloads,
             extensions: Extensions::default(),
+            vpn,
         });
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

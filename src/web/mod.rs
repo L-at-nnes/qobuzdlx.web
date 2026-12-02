@@ -12,6 +12,7 @@ mod guard;
 mod session;
 mod settings;
 mod state;
+mod vpn;
 
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::get;
@@ -31,6 +32,7 @@ pub fn router(state: AppState) -> Router {
         .merge(downloads::routes())
         .merge(extensions::routes())
         .merge(settings::routes())
+        .merge(vpn::routes())
         .layer(from_fn_with_state(state.clone(), guard::require_unlock));
     let api = Router::new().merge(access::open()).merge(guarded);
 

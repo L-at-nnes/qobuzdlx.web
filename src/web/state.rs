@@ -6,6 +6,7 @@ use crate::download::Manager;
 use crate::extensions::Extensions;
 use crate::qobuz::{Client, Sessions};
 use crate::settings::SettingsStore;
+use crate::vpn::Vpn;
 
 /// Everything the handlers share.
 #[derive(Clone, Debug)]
@@ -26,6 +27,7 @@ pub struct Shared {
     pub settings: SettingsStore,
     pub downloads: Manager,
     pub extensions: Extensions,
+    pub vpn: Vpn,
 }
 
 impl AppState {
