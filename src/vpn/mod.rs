@@ -5,5 +5,7 @@
 //! listens on this machine only. Nothing else on the machine uses the tunnel.
 
 mod profiles;
+mod tunnel;
 
 pub use profiles::{ProfileError, Profiles, Summary};
+pub use tunnel::{Exit, Failure, Phase, ServerInfo, Status, Test, Verdict, Vpn};
