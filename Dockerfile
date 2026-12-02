@@ -11,7 +11,7 @@ RUN npm run build
 # ── The server, with the interface inside ──
 FROM rust:1-bookworm AS build
 RUN apt-get update \
- && apt-get install -y --no-install-recommends cmake \
+ && apt-get install -y --no-install-recommends cmake clang libclang-dev \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 
