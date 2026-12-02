@@ -44,7 +44,10 @@ async fn a_signed_in_call_carries_the_app_and_the_token_in_headers_and_query() {
     let call = &server.calls_to("/api/track/get")[0];
     assert_eq!(call.param("track_id"), "7");
     assert_eq!(call.param("app_id"), "1234");
-    assert_eq!(call.headers["user-agent"], "reqwest");
+    assert_eq!(
+        call.headers["user-agent"],
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+    );
     assert_eq!(call.headers["x-app-id"], "1234");
     assert_eq!(call.headers["x-user-auth-token"], "user-token");
 }

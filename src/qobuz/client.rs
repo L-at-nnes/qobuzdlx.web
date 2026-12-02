@@ -12,7 +12,7 @@ use super::{AppCredentials, Error, Session, SessionEvent};
 /// Result of a call to Qobuz.
 pub type Result<T> = std::result::Result<T, Error>;
 
-const USER_AGENT: &str = "reqwest";
+const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
 
 /// Catalogue calls answer in well under a second and the largest transfer is a few megabytes of
 /// JavaScript: a longer wait only means Qobuz stopped answering.
