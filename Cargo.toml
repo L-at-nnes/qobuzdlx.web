@@ -40,6 +40,7 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unicode-segmentation = "1.13.3"
 url = "2.5.8"
+wgproxyrs = "=0.3.0"
 
 [lints.rust]
 unsafe_code = "forbid"
