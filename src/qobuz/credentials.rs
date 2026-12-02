@@ -31,6 +31,11 @@ const FALLBACK_PAIRS: [(&str, &str); 4] = [
     ("950096963", "979549437fcc4a3faad4867b5cd25dcb"),
 ];
 
+/// The app id used for calls that need no account, such as asking whether Qobuz answers.
+pub(super) fn probe_app_id() -> String {
+    FALLBACK_PAIRS[0].0.to_owned()
+}
+
 macro_rules! pattern {
     ($name:ident, $regex:expr) => {
         static $name: LazyLock<Regex> =
