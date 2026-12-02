@@ -5,6 +5,8 @@
 //! (see [`browser_headers`]); [`Kind`] adds what depends on who sends the request: a script of the
 //! player, the page itself, the audio element or an image.
 
+use std::sync::{Arc, RwLock};
+
 use wreq::RequestBuilder;
 use wreq::header::{ACCEPT, ACCEPT_ENCODING, ACCEPT_LANGUAGE, ORIGIN, OrigHeaderMap, REFERER};
 use wreq_util::{Emulation, Platform, Profile};
@@ -24,21 +26,42 @@ const ACCEPT_ENCODING_MEDIA: &str = "identity";
 
 /// The browser-like HTTP client, shared by everything that talks to Qobuz and its CDN.
 ///
-/// `wreq::Client` does not implement `Debug`, which the structs holding it derive.
+/// Clones share one handle, so [`Http::replace`] changes the client of all of them at once: that is
+/// how the VPN is switched on and off without restarting anything. A request in flight finishes
+/// with the client it started with.
 #[derive(Clone)]
-pub struct Http(wreq::Client);
+pub struct Http(Arc<RwLock<wreq::Client>>);
 
-impl From<wreq::Client> for Http {
-    fn from(client: wreq::Client) -> Self {
-        Self(client)
+impl Http {
+    pub fn get<U: wreq::IntoUri>(&self, url: U) -> RequestBuilder {
+        self.client().get(url)
+    }
+
+    pub fn post<U: wreq::IntoUri>(&self, url: U) -> RequestBuilder {
+        self.client().post(url)
+    }
+
+    /// The client in use now.
+    #[must_use]
+    pub fn client(&self) -> wreq::Client {
+        self.0
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Makes every clone use another client from now on.
+    pub fn replace(&self, client: wreq::Client) {
+        *self
+            .0
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = client;
     }
 }
 
-impl std::ops::Deref for Http {
-    type Target = wreq::Client;
-
-    fn deref(&self) -> &wreq::Client {
-        &self.0
+impl From<wreq::Client> for Http {
+    fn from(client: wreq::Client) -> Self {
+        Self(Arc::new(RwLock::new(client)))
     }
 }
 

@@ -61,7 +61,7 @@ async fn run() -> anyhow::Result<()> {
     std::fs::create_dir_all(&config.config_dir)?;
     tracing::info!(version = VERSION, bind = %config.bind, "starting QobuzDLX");
 
-    let http = Client::http_transport()?;
+    let http: qobuzdlx::qobuz::profile::Http = Client::http_transport()?.into();
     let client = Client::with_http(ClientConfig::default(), http.clone());
     let settings = SettingsStore::open(&config.config_dir, &config.default_downloads_dir);
     let access = AccessStore::open(&config.config_dir, config.access_password.as_deref())?;
@@ -83,7 +83,7 @@ async fn run() -> anyhow::Result<()> {
         client: client.clone(),
         settings: settings.clone(),
         config_dir: config.config_dir.clone(),
-        http: http.into(),
+        http,
         stall_timeout: STALL_TIMEOUT,
         tuning: Tuning::default(),
         extensions: extensions.clone(),

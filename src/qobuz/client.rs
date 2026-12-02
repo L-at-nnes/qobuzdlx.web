@@ -96,10 +96,26 @@ impl Client {
     /// A shared HTTP connection pool for API calls and file transfers. Each consumer controls
     /// its own request or transfer timeout.
     pub fn http_transport() -> wreq::Result<wreq::Client> {
-        wreq::Client::builder()
+        Self::http_transport_via(None)
+    }
+
+    /// Like [`Client::http_transport`], through a SOCKS5 proxy when one is given: the local end of
+    /// the VPN. With a proxy there is no other way out, so a proxy that is down fails the request
+    /// instead of sending it from the real address.
+    pub fn http_transport_via(proxy: Option<&str>) -> wreq::Result<wreq::Client> {
+        let mut builder = wreq::Client::builder()
             .emulation(profile::emulation())
-            .connect_timeout(Duration::from_secs(15))
-            .build()
+            .connect_timeout(Duration::from_secs(15));
+        if let Some(proxy) = proxy {
+            builder = builder.no_proxy().proxy(wreq::Proxy::all(proxy)?);
+        }
+        builder.build()
+    }
+
+    /// The HTTP client handle this client uses, shared with what downloads files.
+    #[must_use]
+    pub fn http(&self) -> profile::Http {
+        self.inner.http.clone()
     }
 
     #[must_use]
