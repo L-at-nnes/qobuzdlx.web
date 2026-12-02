@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use crate::qobuz::Album;
+use crate::qobuz::profile::{self, Kind};
 use crate::settings::ArtworkSize;
 
 /// How long a cover may take, from the request to its last byte. The client that fetches it has no
@@ -91,9 +92,7 @@ impl Covers {
     }
 
     async fn get(&self, url: &str) -> Result<Vec<u8>, CoverError> {
-        let response = self
-            .http
-            .get(url)
+        let response = profile::apply(self.http.get(url), Kind::Image)
             .timeout(self.timeout)
             .send()
             .await?

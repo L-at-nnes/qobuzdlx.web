@@ -7,6 +7,7 @@ mod credentials;
 mod error;
 mod models;
 mod pagination;
+pub mod profile;
 mod session;
 mod sessions;
 mod signing;

@@ -7,12 +7,11 @@ use serde::de::DeserializeOwned;
 use tokio::sync::broadcast;
 
 use super::error::is_transient_status;
+use super::profile::{self, Kind};
 use super::{AppCredentials, Error, Session, SessionEvent};
 
 /// Result of a call to Qobuz.
 pub type Result<T> = std::result::Result<T, Error>;
-
-const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
 
 /// Catalogue calls answer in well under a second and the largest transfer is a few megabytes of
 /// JavaScript: a longer wait only means Qobuz stopped answering.
@@ -98,7 +97,7 @@ impl Client {
     /// its own request or transfer timeout.
     pub fn http_transport() -> reqwest::Result<reqwest::Client> {
         reqwest::Client::builder()
-            .user_agent(USER_AGENT)
+            .default_headers(profile::browser_headers())
             .connect_timeout(Duration::from_secs(15))
             .build()
     }
@@ -285,10 +284,7 @@ impl Client {
     ) -> Result<String> {
         const ENDPOINT: &str = "user/login";
         let url = format!("{}{ENDPOINT}", self.inner.config.api_base);
-        let response = self
-            .inner
-            .http
-            .post(url)
+        let response = profile::apply(self.inner.http.post(url), Kind::Api)
             .timeout(REQUEST_TIMEOUT)
             .header("X-App-Id", app_id)
             .form(&[("app_id", app_id), ("email", email), ("password", password)])
@@ -374,10 +370,7 @@ impl Client {
         params: &[(&str, String)],
         auth: Auth<'_>,
     ) -> reqwest::RequestBuilder {
-        let request = self
-            .inner
-            .http
-            .get(url)
+        let request = profile::apply(self.inner.http.get(url), Kind::Api)
             .timeout(REQUEST_TIMEOUT)
             .query(params);
 
@@ -395,13 +388,15 @@ impl Client {
 
     /// Fetches a page of the web player: a plain GET with no identification.
     pub(super) async fn get_web_text(&self, path: &str) -> Result<String> {
-        let response = self
-            .inner
-            .http
-            .get(format!("{}{path}", self.inner.config.web_base))
-            .timeout(REQUEST_TIMEOUT)
-            .send()
-            .await?;
+        let response = profile::apply(
+            self.inner
+                .http
+                .get(format!("{}{path}", self.inner.config.web_base)),
+            Kind::Document,
+        )
+        .timeout(REQUEST_TIMEOUT)
+        .send()
+        .await?;
         Self::successful_body(path, response).await
     }
 }

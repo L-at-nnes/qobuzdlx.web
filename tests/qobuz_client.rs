@@ -53,6 +53,39 @@ async fn a_signed_in_call_carries_the_app_and_the_token_in_headers_and_query() {
 }
 
 #[tokio::test]
+async fn an_api_call_carries_the_headers_of_the_web_player() {
+    let (server, client) = signed_in().await;
+    server.on_json("/api/track/get", json!({ "id": 7, "title": "Song" }));
+
+    client.track(7).await.unwrap();
+
+    // Read from Chrome 158 calling www.qobuz.com/api.json from play.qobuz.com
+    let call = &server.calls_to("/api/track/get")[0];
+    for (name, value) in [
+        ("accept", "*/*"),
+        ("accept-language", "fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7"),
+        ("origin", "https://play.qobuz.com"),
+        ("referer", "https://play.qobuz.com/"),
+        ("priority", "u=1, i"),
+        (
+            "sec-ch-ua",
+            "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
+        ),
+        ("sec-ch-ua-mobile", "?0"),
+        ("sec-ch-ua-platform", "\"Windows\""),
+        ("sec-fetch-dest", "empty"),
+        ("sec-fetch-mode", "cors"),
+        ("sec-fetch-site", "same-site"),
+    ] {
+        assert_eq!(call.headers[name], value, "{name}");
+    }
+    let encodings = call.headers["accept-encoding"].to_str().unwrap();
+    for coding in ["gzip", "deflate", "br", "zstd"] {
+        assert!(encodings.contains(coding), "{coding} in {encodings}");
+    }
+}
+
+#[tokio::test]
 async fn a_call_without_a_session_fails_before_reaching_qobuz() {
     let server = FakeServer::start().await;
 

@@ -10,6 +10,8 @@ use reqwest::header;
 use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 
+use crate::qobuz::profile::{self, Kind};
+
 /// How often the progress is reported while a file comes in.
 const REPORT_EVERY: Duration = Duration::from_millis(250);
 
@@ -272,10 +274,7 @@ impl Fetcher {
         report: &mut (impl FnMut(Update) + Send),
     ) -> Result<Ended, Error> {
         let resuming = receiving.received > 0;
-        let mut request = self
-            .http
-            .get(url)
-            .header(header::ACCEPT_ENCODING, "identity");
+        let mut request = profile::apply(self.http.get(url), Kind::Media);
         if resuming {
             request = request.header(header::RANGE, format!("bytes={}-", receiving.received));
         }
