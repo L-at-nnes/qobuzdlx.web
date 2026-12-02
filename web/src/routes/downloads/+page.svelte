@@ -10,6 +10,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import { locale, t } from '#lib/i18n/index.svelte.ts';
 	import { downloads } from '#lib/state/downloads.svelte.ts';
+	import { vpn } from '#lib/state/vpn.svelte.ts';
 
 	/** How many rows each "show more" adds: the server is asked for them, a queue can hold thousands. */
 	const PAGE = 100;
@@ -50,7 +51,11 @@
 	{#if downloads.progress.halt}
 		<div class="notice" role="alert">
 			<Icon name="warning" size={18} />
-			<span>{t(`downloads.halted.${downloads.progress.halt}`)}</span>
+			<span>
+				{downloads.progress.halt === 'blocked' && vpn.status.enabled
+					? t('downloads.halted.blocked_vpn')
+					: t(`downloads.halted.${downloads.progress.halt}`)}
+			</span>
 			{#if downloads.progress.halt !== 'signed_out'}
 				<Button size="sm" variant="quiet" icon="retry" onclick={() => api.resume()}>
 					{t('downloads.resume')}
