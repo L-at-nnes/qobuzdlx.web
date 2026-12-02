@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use reqwest::StatusCode;
+use wreq::StatusCode;
 
 use super::client::Auth;
 use super::{

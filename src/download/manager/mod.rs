@@ -94,7 +94,7 @@ pub struct ManagerConfig {
     pub config_dir: PathBuf,
     /// Used for the CDN, the covers and the bonus files. It should not have an overall timeout: a
     /// 24-bit album takes as long as it takes. A silent connection is handled by `stall_timeout`.
-    pub http: reqwest::Client,
+    pub http: crate::qobuz::profile::Http,
     pub stall_timeout: Duration,
     pub tuning: Tuning,
     /// Told about what the downloads do. The default has none.

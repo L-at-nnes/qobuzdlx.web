@@ -1,10 +1,10 @@
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
-use reqwest::header::RETRY_AFTER;
-use reqwest::{Response, StatusCode};
 use serde::de::DeserializeOwned;
 use tokio::sync::broadcast;
+use wreq::header::RETRY_AFTER;
+use wreq::{Response, StatusCode};
 
 use super::error::is_transient_status;
 use super::profile::{self, Kind};
@@ -74,7 +74,7 @@ pub struct Client {
 
 #[derive(Debug)]
 struct Inner {
-    http: reqwest::Client,
+    http: profile::Http,
     config: ClientConfig,
     session: RwLock<Option<Session>>,
     refused_app: Mutex<Option<AppCredentials>>,
@@ -95,15 +95,16 @@ impl Client {
 
     /// A shared HTTP connection pool for API calls and file transfers. Each consumer controls
     /// its own request or transfer timeout.
-    pub fn http_transport() -> reqwest::Result<reqwest::Client> {
-        reqwest::Client::builder()
-            .default_headers(profile::browser_headers())
+    pub fn http_transport() -> wreq::Result<wreq::Client> {
+        wreq::Client::builder()
+            .emulation(profile::emulation())
             .connect_timeout(Duration::from_secs(15))
             .build()
     }
 
     #[must_use]
-    pub fn with_http(config: ClientConfig, http: reqwest::Client) -> Self {
+    pub fn with_http(config: ClientConfig, http: impl Into<profile::Http>) -> Self {
+        let http = http.into();
         let (events, _) = broadcast::channel(16);
 
         Self {
@@ -369,20 +370,26 @@ impl Client {
         url: &str,
         params: &[(&str, String)],
         auth: Auth<'_>,
-    ) -> reqwest::RequestBuilder {
-        let request = profile::apply(self.inner.http.get(url), Kind::Api)
-            .timeout(REQUEST_TIMEOUT)
-            .query(params);
+    ) -> wreq::RequestBuilder {
+        let (app_id, token) = match auth {
+            Auth::App { app_id } => (app_id, None),
+            Auth::User { app_id, token } => (app_id, Some(token)),
+        };
+        // One `query` call only: a second one replaces the first
+        let mut query: Vec<(&str, &str)> = params
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        query.push(("app_id", app_id));
 
         // Identification goes in the headers and in the query, as the web player does it
-        match auth {
-            Auth::App { app_id } => request
-                .header("X-App-Id", app_id)
-                .query(&[("app_id", app_id)]),
-            Auth::User { app_id, token } => request
-                .header("X-App-Id", app_id)
-                .header("X-User-Auth-Token", token)
-                .query(&[("app_id", app_id)]),
+        let request = profile::apply(self.inner.http.get(url), Kind::Api)
+            .timeout(REQUEST_TIMEOUT)
+            .query(&query)
+            .header("X-App-Id", app_id);
+        match token {
+            Some(token) => request.header("X-User-Auth-Token", token),
+            None => request,
         }
     }
 

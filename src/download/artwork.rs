@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::qobuz::Album;
-use crate::qobuz::profile::{self, Kind};
+use crate::qobuz::profile::{self, Http, Kind};
 use crate::settings::ArtworkSize;
 
 /// How long a cover may take, from the request to its last byte. The client that fetches it has no
@@ -21,10 +21,10 @@ pub enum CoverError {
     NotAnImage,
 }
 
-impl From<reqwest::Error> for CoverError {
+impl From<wreq::Error> for CoverError {
     /// The address is removed from the error, as it is everywhere else.
-    fn from(error: reqwest::Error) -> Self {
-        Self::Http(crate::cause::describe(&error.without_url()))
+    fn from(error: wreq::Error) -> Self {
+        Self::Http(crate::cause::describe(&error.without_uri()))
     }
 }
 
@@ -51,15 +51,15 @@ fn is_image(bytes: &[u8]) -> bool {
 /// Downloads covers.
 #[derive(Debug, Clone)]
 pub struct Covers {
-    http: reqwest::Client,
+    http: Http,
     timeout: Duration,
 }
 
 impl Covers {
     #[must_use]
-    pub fn new(http: reqwest::Client) -> Self {
+    pub fn new(http: impl Into<Http>) -> Self {
         Self {
-            http,
+            http: http.into(),
             timeout: TIMEOUT,
         }
     }

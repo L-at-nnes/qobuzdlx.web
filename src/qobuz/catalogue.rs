@@ -100,7 +100,7 @@ impl Client {
         };
         let result = self.get_json("track/getFileUrl", &params, auth).await;
         if let Err(Error::Api {
-            status: reqwest::StatusCode::BAD_REQUEST | reqwest::StatusCode::FORBIDDEN,
+            status: wreq::StatusCode::BAD_REQUEST | wreq::StatusCode::FORBIDDEN,
             message,
             ..
         }) = &result

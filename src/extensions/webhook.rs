@@ -16,15 +16,16 @@ use super::{Event, Extension, Failure, Info, Source};
 pub struct WebhookExtension {
     info: Info,
     webhook: Webhook,
-    http: reqwest::Client,
+    http: crate::qobuz::profile::Http,
 }
 
 impl WebhookExtension {
-    pub fn new(info: Info, webhook: Webhook, timeout: Duration) -> Result<Self, reqwest::Error> {
-        let http = reqwest::Client::builder()
+    pub fn new(info: Info, webhook: Webhook, timeout: Duration) -> Result<Self, wreq::Error> {
+        let http = wreq::Client::builder()
             .timeout(timeout)
             .user_agent(concat!("QobuzDLX/", env!("CARGO_PKG_VERSION")))
-            .build()?;
+            .build()?
+            .into();
         Ok(Self {
             info,
             webhook,
@@ -54,7 +55,7 @@ impl Extension for WebhookExtension {
             }
 
             let response = request.send().await.map_err(|error| {
-                Failure(format!("{}: {}", self.webhook.url, error.without_url()))
+                Failure(format!("{}: {}", self.webhook.url, error.without_uri()))
             })?;
             let status = response.status();
             if status.is_success() {

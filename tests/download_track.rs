@@ -90,7 +90,7 @@ impl Rig {
     async fn download_with(&self, cover: Option<&[u8]>) -> Result<TrackResult, TrackError> {
         let env = Environment {
             client: self.client.clone(),
-            fetcher: Fetcher::new(reqwest::Client::new(), Duration::from_secs(5)),
+            fetcher: Fetcher::new(wreq::Client::new(), Duration::from_secs(5)),
             tuning: Tuning {
                 attempts_per_quality: 5,
                 backoff: Duration::ZERO,

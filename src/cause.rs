@@ -4,7 +4,7 @@ use std::error::Error;
 
 /// An error and what caused it, from the outside in, separated by `: `.
 ///
-/// `reqwest` reports "error decoding response body" for a connection that was cut halfway, and the
+/// `wreq` reports "error decoding response body" for a connection that was cut halfway, and the
 /// reason (a reset, a timeout, a certificate) is one level down. A cause that the message above it
 /// already repeats is left out.
 #[must_use]

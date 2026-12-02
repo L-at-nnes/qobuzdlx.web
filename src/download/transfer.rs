@@ -5,12 +5,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
-use reqwest::StatusCode;
-use reqwest::header;
 use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
+use wreq::StatusCode;
+use wreq::header;
 
-use crate::qobuz::profile::{self, Kind};
+use crate::qobuz::profile::{self, Http, Kind};
 
 /// How often the progress is reported while a file comes in.
 const REPORT_EVERY: Duration = Duration::from_millis(250);
@@ -48,7 +48,7 @@ pub enum Error {
     #[error("download failed: {0}")]
     Http(String),
     #[error("the server answered {0}")]
-    Status(reqwest::StatusCode),
+    Status(wreq::StatusCode),
     #[error("no data received for {} seconds", .0.as_secs())]
     Stalled(Duration),
     #[error("incomplete download: {received} of {expected} bytes")]
@@ -62,10 +62,10 @@ pub enum Error {
     Cancelled,
 }
 
-impl From<reqwest::Error> for Error {
+impl From<wreq::Error> for Error {
     /// The address is removed: a signed stream link is not for the log.
-    fn from(error: reqwest::Error) -> Self {
-        Self::Http(crate::cause::describe(&error.without_url()))
+    fn from(error: wreq::Error) -> Self {
+        Self::Http(crate::cause::describe(&error.without_uri()))
     }
 }
 
@@ -134,7 +134,7 @@ impl Throttle {
 /// connections stop bringing anything.
 #[derive(Debug, Clone)]
 pub struct Fetcher {
-    http: reqwest::Client,
+    http: Http,
     /// How long the connection may stay silent before it is given up.
     stall_timeout: Duration,
     throttle: Throttle,
@@ -142,9 +142,9 @@ pub struct Fetcher {
 
 impl Fetcher {
     #[must_use]
-    pub fn new(http: reqwest::Client, stall_timeout: Duration) -> Self {
+    pub fn new(http: impl Into<Http>, stall_timeout: Duration) -> Self {
         Self {
-            http,
+            http: http.into(),
             stall_timeout,
             throttle: Throttle::default(),
         }
@@ -274,10 +274,9 @@ impl Fetcher {
         report: &mut (impl FnMut(Update) + Send),
     ) -> Result<Ended, Error> {
         let resuming = receiving.received > 0;
-        let mut request = profile::apply(self.http.get(url), Kind::Media);
-        if resuming {
-            request = request.header(header::RANGE, format!("bytes={}-", receiving.received));
-        }
+        // The first request asks for `bytes=0-` as the audio element of a browser does
+        let request = profile::apply(self.http.get(url), Kind::Media)
+            .header(header::RANGE, format!("bytes={}-", receiving.received));
         let sent = tokio::select! {
             () = cancel.cancelled() => return Err(Error::Cancelled),
             sent = request.send() => sent,
@@ -382,7 +381,7 @@ struct ContentRange {
     total: Option<u64>,
 }
 
-fn content_range(response: &reqwest::Response) -> Option<ContentRange> {
+fn content_range(response: &wreq::Response) -> Option<ContentRange> {
     let value = response
         .headers()
         .get(header::CONTENT_RANGE)?

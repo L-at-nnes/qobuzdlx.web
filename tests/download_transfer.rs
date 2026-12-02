@@ -10,7 +10,7 @@ use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
 fn fetcher() -> Fetcher {
-    Fetcher::new(reqwest::Client::new(), Duration::from_secs(5))
+    Fetcher::new(wreq::Client::new(), Duration::from_secs(5))
 }
 
 #[tokio::test]
@@ -136,7 +136,7 @@ async fn a_server_that_stays_silent_is_given_up_on() {
     let directory = TempDir::new().unwrap();
     let path = directory.path().join("track.flac");
 
-    let error = Fetcher::new(reqwest::Client::new(), Duration::from_millis(300))
+    let error = Fetcher::new(wreq::Client::new(), Duration::from_millis(300))
         .to_file(
             &format!("http://{address}/file"),
             &path,

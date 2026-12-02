@@ -60,7 +60,7 @@ impl Rig {
             client: self.catalogue.client.clone(),
             settings: self.settings.clone(),
             config_dir: self.config.path().to_path_buf(),
-            http: reqwest::Client::new(),
+            http: wreq::Client::new().into(),
             stall_timeout: Duration::from_secs(10),
             tuning: Tuning {
                 attempts_per_quality: 2,

@@ -266,7 +266,7 @@ impl Job {
 fn is_gone(error: &crate::qobuz::Error) -> bool {
     error
         .status()
-        .is_some_and(|status| status == reqwest::StatusCode::NOT_FOUND)
+        .is_some_and(|status| status == wreq::StatusCode::NOT_FOUND)
 }
 
 /// An identifier that is a number, which every kind but albums is.

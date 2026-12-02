@@ -26,7 +26,7 @@ fn album_with_cover(server: &FakeServer) -> Album {
 async fn the_requested_size_is_downloaded() {
     let server = FakeServer::start().await;
     server.on("/covers/abc_150.jpg", |_| Reply::bytes(jpeg("small")));
-    let covers = Covers::new(reqwest::Client::new());
+    let covers = Covers::new(wreq::Client::new());
 
     let image = covers
         .fetch(&album_with_cover(&server), ArtworkSize::Pixels(150))
@@ -41,7 +41,7 @@ async fn a_size_qobuz_refuses_gives_the_default_one() {
     let server = FakeServer::start().await;
     server.on("/covers/abc_600.jpg", |_| Reply::bytes(jpeg("regular")));
     // No original for this release: the server answers 404 for it
-    let covers = Covers::new(reqwest::Client::new());
+    let covers = Covers::new(wreq::Client::new());
 
     let image = covers
         .fetch(&album_with_cover(&server), ArtworkSize::Original)
@@ -55,7 +55,7 @@ async fn a_size_qobuz_refuses_gives_the_default_one() {
 #[tokio::test]
 async fn without_any_cover_it_is_an_error_not_an_empty_picture() {
     let server = FakeServer::start().await;
-    let covers = Covers::new(reqwest::Client::new());
+    let covers = Covers::new(wreq::Client::new());
 
     let result = covers
         .fetch(&album_with_cover(&server), ArtworkSize::Pixels(600))
@@ -71,7 +71,7 @@ async fn a_cover_that_never_comes_is_given_up() {
         Reply::bytes(jpeg("late")).after(std::time::Duration::from_secs(20))
     });
     let covers =
-        Covers::new(reqwest::Client::new()).with_timeout(std::time::Duration::from_millis(200));
+        Covers::new(wreq::Client::new()).with_timeout(std::time::Duration::from_millis(200));
     let started = std::time::Instant::now();
 
     let result = covers
@@ -88,7 +88,7 @@ async fn an_error_page_served_as_a_cover_is_not_taken_for_one() {
     server.on("/covers/abc_600.jpg", |_| {
         Reply::text("<html>Service temporarily unavailable</html>")
     });
-    let covers = Covers::new(reqwest::Client::new());
+    let covers = Covers::new(wreq::Client::new());
 
     let result = covers
         .fetch(&album_with_cover(&server), ArtworkSize::Pixels(600))
@@ -102,7 +102,7 @@ async fn an_original_that_is_not_a_picture_gives_the_default_size() {
     let server = FakeServer::start().await;
     server.on("/covers/abc_org.jpg", |_| Reply::text("not a picture"));
     server.on("/covers/abc_600.jpg", |_| Reply::bytes(jpeg("regular")));
-    let covers = Covers::new(reqwest::Client::new());
+    let covers = Covers::new(wreq::Client::new());
 
     let image = covers
         .fetch(&album_with_cover(&server), ArtworkSize::Original)

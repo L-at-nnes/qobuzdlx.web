@@ -51,7 +51,7 @@ impl TestApp {
             client: client.clone(),
             settings: settings.clone(),
             config_dir: config.path().to_path_buf(),
-            http: reqwest::Client::new(),
+            http: wreq::Client::new().into(),
             stall_timeout: Duration::from_secs(10),
             tuning: Tuning {
                 attempts_per_quality: 2,

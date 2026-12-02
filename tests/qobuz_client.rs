@@ -46,7 +46,7 @@ async fn a_signed_in_call_carries_the_app_and_the_token_in_headers_and_query() {
     assert_eq!(call.param("app_id"), "1234");
     assert_eq!(
         call.headers["user-agent"],
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
     );
     assert_eq!(call.headers["x-app-id"], "1234");
     assert_eq!(call.headers["x-user-auth-token"], "user-token");
@@ -59,7 +59,8 @@ async fn an_api_call_carries_the_headers_of_the_web_player() {
 
     client.track(7).await.unwrap();
 
-    // Read from Chrome 158 calling www.qobuz.com/api.json from play.qobuz.com
+    // Chrome 149 (the profile of the TLS handshake) calling www.qobuz.com/api.json from
+    // play.qobuz.com: the shape was read from the real player in Chrome 158
     let call = &server.calls_to("/api/track/get")[0];
     for (name, value) in [
         ("accept", "*/*"),
@@ -67,10 +68,6 @@ async fn an_api_call_carries_the_headers_of_the_web_player() {
         ("origin", "https://play.qobuz.com"),
         ("referer", "https://play.qobuz.com/"),
         ("priority", "u=1, i"),
-        (
-            "sec-ch-ua",
-            "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
-        ),
         ("sec-ch-ua-mobile", "?0"),
         ("sec-ch-ua-platform", "\"Windows\""),
         ("sec-fetch-dest", "empty"),
@@ -79,6 +76,8 @@ async fn an_api_call_carries_the_headers_of_the_web_player() {
     ] {
         assert_eq!(call.headers[name], value, "{name}");
     }
+    let hints = call.headers["sec-ch-ua"].to_str().unwrap();
+    assert!(hints.contains("Google Chrome\";v=\"149\""), "{hints}");
     let encodings = call.headers["accept-encoding"].to_str().unwrap();
     for coding in ["gzip", "deflate", "br", "zstd"] {
         assert!(encodings.contains(coding), "{coding} in {encodings}");

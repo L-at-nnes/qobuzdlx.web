@@ -74,7 +74,7 @@ impl Rig {
         let mut settings = self.settings.clone();
         settings.download.directory = self.music_path();
         settings.download.quality = Quality::Flac16;
-        let http = reqwest::Client::new();
+        let http = wreq::Client::new();
         let mut job = Job::new(
             JobSetup {
                 env: Environment {

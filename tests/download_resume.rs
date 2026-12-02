@@ -125,7 +125,7 @@ fn content(length: usize) -> Vec<u8> {
 }
 
 fn fetcher() -> Fetcher {
-    Fetcher::new(reqwest::Client::new(), Duration::from_millis(400))
+    Fetcher::new(wreq::Client::new(), Duration::from_millis(400))
 }
 
 async fn fetch(cdn: &Cdn) -> (Result<u64, TransferError>, std::path::PathBuf, TempDir) {
@@ -149,7 +149,8 @@ async fn a_connection_cut_again_and_again_is_resumed_until_the_file_is_whole() {
     assert_eq!(std::fs::read(&path).unwrap(), file);
     let requests = cdn.requests();
     assert_eq!(requests.len(), 5, "{requests:?}");
-    assert_eq!(requests[0], None);
+    // The first request asks for the whole file the way a browser's audio element does
+    assert_eq!(requests[0].as_deref(), Some("0-"));
     assert_eq!(requests[1].as_deref(), Some("1200-"));
     assert_eq!(requests[4].as_deref(), Some("4800-"));
 }

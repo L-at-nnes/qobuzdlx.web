@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use reqwest::StatusCode;
+use wreq::StatusCode;
 
 /// Longest part of an error message Qobuz wrote that is shown to the user.
 const MAX_DETAIL_LEN: usize = 200;
@@ -30,7 +30,7 @@ pub enum Error {
 
     /// The request never got an answer: network down, timeout, TLS failure.
     #[error("could not reach Qobuz: {}", crate::cause::describe(.0))]
-    Network(reqwest::Error),
+    Network(wreq::Error),
 
     /// A call that needs a session was made without one.
     #[error("not signed in to Qobuz")]
@@ -49,10 +49,10 @@ pub enum Error {
     Unexpected(String),
 }
 
-impl From<reqwest::Error> for Error {
+impl From<wreq::Error> for Error {
     /// The URL is removed from the error: login requests carry the password in their query.
-    fn from(error: reqwest::Error) -> Self {
-        Self::Network(error.without_url())
+    fn from(error: wreq::Error) -> Self {
+        Self::Network(error.without_uri())
     }
 }
 

@@ -83,7 +83,7 @@ async fn run() -> anyhow::Result<()> {
         client: client.clone(),
         settings: settings.clone(),
         config_dir: config.config_dir.clone(),
-        http,
+        http: http.into(),
         stall_timeout: STALL_TIMEOUT,
         tuning: Tuning::default(),
         extensions: extensions.clone(),

@@ -2,8 +2,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use reqwest::StatusCode;
 use tokio_util::sync::CancellationToken;
+use wreq::StatusCode;
 
 use super::chain::{describe_stream, fallback_chain, quality_label};
 use super::lapse::Refusals;
