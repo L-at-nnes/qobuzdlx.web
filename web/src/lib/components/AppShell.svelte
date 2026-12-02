@@ -6,6 +6,7 @@
 	import type { Snippet } from 'svelte';
 	import Button from './Button.svelte';
 	import Icon, { type IconName } from './Icon.svelte';
+	import VpnBanner from './VpnBanner.svelte';
 	import Wordmark from './Wordmark.svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -55,6 +56,7 @@
 	</header>
 
 	<main id="main" tabindex="-1">
+		<VpnBanner />
 		<div class="content">
 			{#if app.phase === 'signed-out'}
 				<p class="signed-out" role="status">
