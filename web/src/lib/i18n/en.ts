@@ -572,7 +572,56 @@ export const en = {
 	'check.not_signed_in': 'Not signed in',
 	'check.accepted': 'Accepted by Qobuz',
 	'check.refused': 'Refused by Qobuz',
-	'check.unknown': 'Not checked'
+	'check.unknown': 'Not checked',
+
+	'settings.vpn': 'VPN',
+	'vpn.lead':
+		'Optional. Sends everything to Qobuz through a WireGuard server. With the VPN off, nothing here is used. If the VPN is on and the tunnel drops, requests wait: they never go out from your own address.',
+	'vpn.use': 'Use the VPN',
+	'vpn.use.hint': 'Connects now and each time the application starts.',
+	'vpn.band.connected': 'VPN connected',
+	'vpn.band.connecting': 'VPN: connecting',
+	'vpn.band.failed': 'VPN not connected. Requests are on hold until it is.',
+	'vpn.band.blocked': 'Qobuz refuses the address of this VPN {ip}. Change the server.',
+	'vpn.change': 'Change IP',
+	'vpn.reconnect': 'Reconnect',
+	'vpn.retry': 'Try again',
+	'vpn.failed': 'The VPN did not answer. Try again.',
+	'vpn.added': 'Server added.',
+	'vpn.state.connected': 'Connected',
+	'vpn.state.connecting': 'Connecting',
+	'vpn.state.failed': 'Not connected',
+	'vpn.state.blocked': 'Connected, but Qobuz refuses this address',
+	'vpn.failure.no_server': 'No server is set up.',
+	'vpn.failure.resolve': 'The address of the server could not be found. Check its Endpoint.',
+	'vpn.failure.start': 'The tunnel could not start on this machine.',
+	'vpn.failure.handshake':
+		'The server did not answer. It may be down, the keys may be wrong, or UDP may be blocked on this network.',
+	'vpn.blocked.explain':
+		'Qobuz turns away the addresses of many VPNs. Downloads will not start. Change the server or the VPN, then test again.',
+	'vpn.server': 'Server',
+	'vpn.ip': 'IP address',
+	'vpn.ip.last': 'Last IP address',
+	'vpn.place': 'Place',
+	'vpn.network': 'Network',
+	'vpn.handshake': 'Last handshake',
+	'vpn.seconds': '{count} s ago',
+	'vpn.connectedFor': 'Connected for',
+	'vpn.qobuz.reachable': 'Answers',
+	'vpn.qobuz.blocked': 'Refuses this address',
+	'vpn.qobuz.unreachable': 'No answer',
+	'vpn.test': 'Test Qobuz',
+	'vpn.servers': 'Servers',
+	'vpn.inUse': 'In use',
+	'vpn.use.server': 'Use',
+	'vpn.remove.question': 'Remove this server?',
+	'vpn.add': 'Add a server',
+	'vpn.add.name': 'Name (optional)',
+	'vpn.add.config': 'WireGuard configuration',
+	'vpn.add.hint': 'Paste the content of a .conf file. The key stays on the server and is never shown again.',
+	'vpn.add.submit': 'Add the server',
+	'downloads.halted.blocked_vpn':
+		'The queue stopped: Qobuz refuses the address of the VPN. Waiting would not change it. Nothing failed and what is waiting is kept. Change the server in the settings (VPN), then go on.'
 } as const;
 
 export type Key = keyof typeof en;

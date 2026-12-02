@@ -10,6 +10,7 @@
 	import NamingSection from '#lib/settings/NamingSection.svelte';
 	import SecuritySection from '#lib/settings/SecuritySection.svelte';
 	import TagsSection from '#lib/settings/TagsSection.svelte';
+	import VpnSection from '#lib/settings/VpnSection.svelte';
 	import { app } from '#lib/state/app.svelte.ts';
 	import { toast } from '#lib/state/toast.svelte.ts';
 	import type { Settings } from '#lib/types.ts';
@@ -28,6 +29,7 @@
 		{ id: 'artwork', label: 'settings.artwork' },
 		{ id: 'advanced', label: 'settings.advanced' },
 		{ id: 'rate-limit', label: 'settings.rate' },
+		{ id: 'vpn', label: 'settings.vpn' },
 		{ id: 'security', label: 'settings.security' },
 		{ id: 'account', label: 'settings.account' },
 		{ id: 'diagnostics', label: 'settings.diagnostics' }
@@ -85,6 +87,7 @@
 		<ArtworkSection bind:draft />
 		<AdvancedSection bind:draft />
 		<RateLimitSection bind:draft />
+		<VpnSection />
 		<SecuritySection />
 		<AccountSection />
 	</div>

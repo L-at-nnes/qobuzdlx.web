@@ -3,14 +3,22 @@
 		checked = $bindable(false),
 		label,
 		hint,
-		disabled = false
-	}: { checked: boolean; label: string; hint?: string; disabled?: boolean } = $props();
+		disabled = false,
+		onchange
+	}: {
+		checked: boolean;
+		label: string;
+		hint?: string;
+		disabled?: boolean;
+		/** Called with the new value when the person flips the switch, not when code sets it. */
+		onchange?: (checked: boolean) => void;
+	} = $props();
 
 	const uid = $props.id();
 </script>
 
 <div class="switch" class:disabled>
-	<input id="switch-{uid}" type="checkbox" role="switch" bind:checked {disabled} aria-describedby={hint ? `switch-${uid}-hint` : undefined} />
+	<input id="switch-{uid}" type="checkbox" role="switch" bind:checked {disabled} onchange={() => onchange?.(checked)} aria-describedby={hint ? `switch-${uid}-hint` : undefined} />
 	<label for="switch-{uid}">
 		<span class="track" aria-hidden="true"><span class="thumb"></span></span>
 		<span class="words">

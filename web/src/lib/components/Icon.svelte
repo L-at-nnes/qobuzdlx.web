@@ -38,7 +38,9 @@
 		pause: '<path d="M9 5v14M15 5v14"/>',
 		stop: '<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',
 		log: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
-		loader: '<path d="M12 3a9 9 0 1 0 9 9"/>'
+		loader: '<path d="M12 3a9 9 0 1 0 9 9"/>',
+		shield:
+			'<path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>'
 	} as const;
 
 	export type IconName = keyof typeof shapes;
