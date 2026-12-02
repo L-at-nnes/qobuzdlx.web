@@ -104,10 +104,12 @@ class AppState {
 			clearInterval(this.watch);
 			return;
 		}
+		const watch = this.watch;
 		try {
 			const session = await api.session();
+			if (this.watch !== watch || this.phase !== 'signed-out') return;
 			this.restoring = session.restoring;
-			if (session.signed_in && session.account && this.phase === 'signed-out') {
+			if (session.signed_in && session.account) {
 				await this.signedIn(session.account);
 			}
 		} catch {
