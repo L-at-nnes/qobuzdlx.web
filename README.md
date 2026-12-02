@@ -32,6 +32,8 @@ I rewrote it because I was not happy with the interface or with the language it 
 - **Switch accounts** under **Settings → Qobuz account**. Sign out and use the form that appears in the same section. You can also sign in from the home screen.
 - **Signing out does not lose the queue.** Sign out, or let the session expire: the running item goes back to waiting instead of failing, and everything resumes by itself once you sign in again, with this account or another one. The queue can also be paused and resumed by hand, and a pause lasts until you lift it, a restart of the server included. The queue and the settings stay within reach while signed out.
 - **When Qobuz cannot be reached, nothing is failed.** A network that drops or a gateway that answers in Qobuz's place: the item goes back to its place, the queue waits and tries again by itself, 10 seconds at first, doubling up to 10 minutes, and the saved session is kept and opened again when Qobuz answers. An address Qobuz refuses outright (a VPN, a hosted server) is another matter: waiting would not change it, so the queue stops with a notice instead of trying every hour. The Downloads page and the sign-in screen say what is going on.
+- **An optional VPN.** Paste a `WireGuard` configuration under **Settings → VPN** (or mount a file in Docker) and every request to Qobuz goes through that server, with no network interface and no administrator rights. A band at the top of the page says it is connected, with the address and the place the requests come from; it is not there at all while the VPN is off. See [Using a VPN](#using-a-vpn).
+- **Requests that look like the web player's.** The TLS handshake, the HTTP/2 settings and the headers are those of a recent Chrome on Windows, in the order Chrome writes them, with the headers the player of Qobuz sends to its own API.
 - **A subscription that ends does not burn through the queue.** A free account still signs in, but Qobuz only gives it 30 second previews. When three tracks in a row are refused with not a single file written in between, the queue stops with a notice, puts the item back where it was and fails nothing; the same happens if Qobuz says outright, when the account is checked at each long break (one request), that it can stream neither lossless nor hi-res. Sign in with another account and it goes on by itself, or press *Go on* once the subscription is back.
 - **It tells you when it stops.** A queue left to run for days can stop without anyone looking: the session expired, the disk is full, the subscription ended, the network is refused. Each sends a `queue_halted` event to [extensions](#extensions), which is what a notification webhook listens to.
 - **Download pacing.** Set the hourly track cap, speed, daily volume and quiet hours. Long breaks can start between tracks in the same album. The [Ultra-patient profile](#importing-thousands-of-links) adds a 30-minute gap after each track once you reach 80 in 24 hours.
@@ -90,6 +92,7 @@ The Compose file reads these values from `.env`:
 | `ALLOW_OPEN` | `0` | Set to `1` if you intentionally run without an interface password |
 | `DOWNLOADS_DIR` | `downloads` | A name keeps the music in a Docker volume; a path (`/srv/music`) puts it in that folder of the host |
 | `COOKIE_SECURE` | `false` | `true` behind a reverse proxy that serves the interface over HTTPS |
+| `WIREGUARD_CONFIG` | none | Path, inside the container, of a `WireGuard` configuration to use as the VPN. See [Using a VPN](#using-a-vpn) |
 
 The application runs as an unprivileged user (uid 65532): a folder of the host given as `DOWNLOADS_DIR` has to belong to it (`sudo chown -R 65532 /srv/music`).
 
@@ -139,6 +142,31 @@ Checks:
 cargo fmt --check && cargo clippy --all-targets && cargo test
 cd web && npm run check && npm test
 ```
+
+## Using a VPN
+
+The VPN is optional and off by default. It is a `WireGuard` client that runs inside the application: it creates no network interface, changes no route and needs no administrator rights or container capability, so the Docker image stays as locked down as it is. Only the requests of QobuzDLX to Qobuz and its CDN go through it, nothing else on the machine.
+
+1. Get a `WireGuard` configuration from your provider (a `.conf` file with an `[Interface]` and a `[Peer]` with an `Endpoint`).
+2. Open **Settings → VPN**, paste it, optionally give it a name, and press *Add the server*. Add several to be able to change servers.
+3. Switch on *Use the VPN*. It connects, and connects again by itself each time the application starts.
+
+<p align="center">
+  <img src="docs/screenshots/vpn-connected-light.png" alt="The VPN settings: connected, with the server, the IP address, the place, the network, the last handshake and what Qobuz answers" width="880">
+</p>
+
+What the page tells you, while the VPN is on: whether it is connected, the server, the IP address the requests come from and where it is, the network that owns it, when the last handshake happened, how long it has been up and what Qobuz answers through it. The same, in short, is in a band at the top of every page; with the VPN off the band is not there at all. *Change IP* disconnects and connects again to the next server of the list (to the same one when there is only one); *Test Qobuz* sends one request to Qobuz through the VPN and says whether it answers or turns the address away.
+
+<p align="center">
+  <img src="docs/screenshots/vpn-blocked-dark.png" alt="Connected, but Qobuz refuses the address of the VPN: the band and the card say so and offer to change the IP" width="880">
+</p>
+
+- **Qobuz refuses the address of many VPNs.** It is tested as soon as the VPN is connected. When Qobuz turns the address away the band says so and offers to change server, and a queue that stops on a block says it is the VPN that is refused instead of leaving you to guess. Nothing fails and what is waiting is kept.
+- **It never falls back to your own address.** With the VPN on, a tunnel that is down or has not shaken hands yet makes the requests fail and wait; they do not go out directly. Switching the VPN off sends them directly again.
+- **The key stays on the server.** The configurations are kept in `vpn.json` in the configuration folder (readable by its owner only on Linux and macOS) and are never sent back to the page: a server is shown by its name, its endpoint and its address. An error about a configuration says what is wrong without quoting it.
+- **In Docker**, to use a configuration without the interface, mount the file and point `WIREGUARD_CONFIG` at it (see the commented lines of `docker-compose.yml`). The VPN is then switched on the first time the file is read; after that you can switch it off from the page.
+- **What is asked outside the tunnel:** the address of the `WireGuard` server, once per connection, and the UDP packets of the tunnel itself. The exit address is looked up *through* the tunnel, at `ipinfo.io`, which therefore sees the address of the VPN server and nothing else.
+- **Limits.** Only the first `[Peer]` of a configuration is used, and a configuration needs an `Endpoint`. The tunnel is made of the [`wgproxyrs`](https://crates.io/crates/wgproxyrs) crate, on top of Cloudflare's `boringtun` and `smoltcp`.
 
 ## Importing thousands of links
 
@@ -250,7 +278,7 @@ Only the first hundred waiting items and the last twenty finished ones are asked
 
 1. Start the server on another port than the usual one, with throwaway folders: `CONFIG_PATH=/tmp/demo/config DOWNLOADS_PATH=/tmp/demo/music BIND=127.0.0.1:8091 cargo run`.
 2. Start the interface in development, in `web/`: `npm run dev`.
-3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log or `/settings#rate-limit` for the pacing controls.
+3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected and `scene=vpn_blocked` connected to an address Qobuz refuses.
 
 ## Extensions
 
