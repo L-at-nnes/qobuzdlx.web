@@ -551,9 +551,9 @@ export const en = {
 	'settings.security.lockNow': 'Lock this device now',
 
 	'settings.account': 'Qobuz account',
-	'settings.account.none': 'Not signed in.',
 	'settings.account.plan': 'Subscription: {plan}',
 	'settings.account.signOut': 'Sign out of Qobuz',
+	'settings.account.signOutFailed': 'Could not sign out of Qobuz. Try again.',
 	'settings.account.signedOut': 'Signed out of Qobuz.',
 
 	'settings.diagnostics': 'Checks',

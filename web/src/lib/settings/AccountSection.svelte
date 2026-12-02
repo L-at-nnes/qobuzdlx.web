@@ -2,6 +2,7 @@
 	import { api } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import SignInForm from '#lib/components/SignInForm.svelte';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { app } from '#lib/state/app.svelte.ts';
 	import { toast } from '#lib/state/toast.svelte.ts';
@@ -10,6 +11,7 @@
 
 	let verdicts = $state<Verdict[] | null>(null);
 	let checking = $state(false);
+	let signingOut = $state(false);
 
 	async function check() {
 		checking = true;
@@ -23,8 +25,15 @@
 	}
 
 	async function signOut() {
-		await app.signOut();
-		toast.show(t('settings.account.signedOut'));
+		signingOut = true;
+		try {
+			await app.signOut();
+			toast.show(t('settings.account.signedOut'));
+		} catch {
+			toast.error(t('settings.account.signOutFailed'));
+		} finally {
+			signingOut = false;
+		}
 	}
 </script>
 
@@ -36,9 +45,9 @@
 				<span class="meta">{t('settings.account.plan', { plan: app.account.plan })}</span>
 			{/if}
 		</div>
-		<div><Button variant="quiet" icon="logout" onclick={signOut}>{t('settings.account.signOut')}</Button></div>
+		<div><Button variant="quiet" icon="logout" loading={signingOut} onclick={signOut}>{t('settings.account.signOut')}</Button></div>
 	{:else}
-		<p class="muted">{t('settings.account.none')}</p>
+		<SignInForm />
 	{/if}
 </Section>
 

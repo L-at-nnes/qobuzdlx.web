@@ -43,8 +43,10 @@
 		</nav>
 
 		<div class="who">
-			{#if app.account?.display_name}
-				<span class="name muted" title={app.account.plan ?? undefined}>{app.account.display_name}</span>
+			{#if app.account}
+				<a class="name muted" href="/settings#account" title={t('settings.account')}>
+					{app.account.display_name ?? app.account.email ?? t('settings.account')}
+				</a>
 			{/if}
 			{#if app.access?.protected}
 				<Button variant="ghost" size="sm" icon="lock" label={t('unlock.lock')} onclick={() => app.lock()} />
@@ -64,7 +66,9 @@
 								? t('signin.expired')
 								: t('shell.signedOut')}
 					</span>
-					<Button size="sm" variant="quiet" href="/">{t('signin.submit')}</Button>
+					<Button size="sm" variant="quiet" href={page.url.pathname === '/settings' ? '#account' : '/'}>
+						{t('signin.submit')}
+					</Button>
 				</p>
 			{/if}
 			{@render children()}
@@ -204,6 +208,11 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		font-size: var(--text-sm);
+		text-decoration: none;
+	}
+
+	.name:hover {
+		text-decoration: underline;
 	}
 
 	main {

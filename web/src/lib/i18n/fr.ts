@@ -567,9 +567,9 @@ export const fr: Record<Key, Message> = {
 	'settings.security.lockNow': 'Verrouiller cet appareil maintenant',
 
 	'settings.account': 'Compte Qobuz',
-	'settings.account.none': 'Non connecté.',
 	'settings.account.plan': 'Abonnement : {plan}',
 	'settings.account.signOut': 'Se déconnecter de Qobuz',
+	'settings.account.signOutFailed': 'Impossible de se déconnecter de Qobuz. Réessayez.',
 	'settings.account.signedOut': 'Déconnecté de Qobuz.',
 
 	'settings.diagnostics': 'Vérifications',
