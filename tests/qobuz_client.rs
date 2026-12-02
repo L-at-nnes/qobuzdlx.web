@@ -327,6 +327,19 @@ async fn the_tracks_of_an_album_beyond_the_first_page_are_fetched() {
 }
 
 #[tokio::test]
+async fn an_album_is_asked_without_extra_because_qobuz_refuses_extra_tracks() {
+    let (server, client) = signed_in().await;
+    server.on("/api/album/get", |call| {
+        assert_eq!(call.param("extra"), "");
+        Reply::json(json!({ "id": "a", "title": "A", "tracks": page(&[json!({ "id": 1, "title": "T" })], 1, 0) }))
+    });
+
+    let album = client.album("a").await.unwrap();
+
+    assert_eq!(album.tracks.unwrap().items.len(), 1);
+}
+
+#[tokio::test]
 async fn a_playlist_is_asked_with_its_tracks() {
     let (server, client) = signed_in().await;
     server.on("/api/playlist/get", |call| {

@@ -49,16 +49,14 @@ impl Client {
         Ok(album)
     }
 
+    /// No `extra`: the tracks come with the album, and Qobuz refuses `extra=tracks` since the
+    /// December 2026 API change (it accepts `track_ids`, `focus`, `focusAll` and
+    /// `albumsFromSameArtist`).
     async fn album_page(&self, album_id: &str, offset: u32) -> Result<Album> {
         let [limit, offset] = paging(offset, PAGE_SIZE);
         self.signed_in_get(
             "album/get",
-            &[
-                ("album_id", album_id.to_owned()),
-                ("extra", "tracks".to_owned()),
-                limit,
-                offset,
-            ],
+            &[("album_id", album_id.to_owned()), limit, offset],
         )
         .await
     }
