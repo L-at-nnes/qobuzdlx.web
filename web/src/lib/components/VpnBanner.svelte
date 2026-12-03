@@ -19,9 +19,10 @@
 		return () => document.documentElement.style.removeProperty('--band-height');
 	});
 
-	async function act(action: 'change' | 'switch') {
+	/** Another server, which also starts a VPN that gluetun stopped. */
+	async function change() {
 		try {
-			await vpn.run(action, () => (action === 'change' ? api.vpnChange() : api.vpnSwitch(true)));
+			await vpn.run('change', () => api.vpnChange());
 		} catch {
 			toast.error(t('vpn.failed'));
 		}
@@ -49,11 +50,11 @@
 			</span>
 			<span class="actions">
 				{#if kind === 'blocked'}
-					<Button size="sm" variant="quiet" icon="retry" loading={vpn.busy === 'change'} disabled={vpn.working} onclick={() => act('change')}>
+					<Button size="sm" variant="quiet" icon="retry" loading={vpn.busy === 'change'} disabled={vpn.working} onclick={change}>
 						{t('vpn.change')}
 					</Button>
-				{:else if kind === 'failed'}
-					<Button size="sm" variant="quiet" icon="retry" loading={vpn.busy === 'switch'} disabled={vpn.working} onclick={() => act('switch')}>
+				{:else if kind === 'failed' && vpn.status.available}
+					<Button size="sm" variant="quiet" icon="retry" loading={vpn.busy === 'change'} disabled={vpn.working} onclick={change}>
 						{t('vpn.retry')}
 					</Button>
 				{/if}

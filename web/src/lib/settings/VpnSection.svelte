@@ -1,39 +1,28 @@
 <script lang="ts">
-	import { ApiError, api } from '#lib/api.ts';
+	import { api } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
-	import ConfirmButton from '#lib/components/ConfirmButton.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Switch from '#lib/components/Switch.svelte';
-	import TextField from '#lib/components/TextField.svelte';
 	import { locale, t } from '#lib/i18n/index.svelte.ts';
 	import { toast } from '#lib/state/toast.svelte.ts';
 	import { vpn } from '#lib/state/vpn.svelte.ts';
-	import { bannerKind, place } from '#lib/vpn.ts';
 	import { formatAge } from '#lib/format.ts';
+	import { bannerKind, place } from '#lib/vpn.ts';
 	import Section from './Section.svelte';
 
 	const status = $derived(vpn.status);
-	const servers = $derived(vpn.overview.servers);
 	const kind = $derived(bannerKind(status));
 	const exit = $derived(status.exit);
+	/** Without a gluetun the section is grey. It stays usable to switch off a VPN that was on. */
+	const inactive = $derived(!status.available && !status.enabled);
 
 	let enabled = $state(vpn.status.enabled);
-	let name = $state('');
-	let config = $state('');
-	let error = $state('');
-	let adding = $state(false);
 
 	// What the server says is the truth: the switch follows it
 	$effect(() => {
 		const actual = status.enabled;
 		if (vpn.busy === null) enabled = actual;
 	});
-
-	function explain(failure: unknown): string {
-		if (failure instanceof ApiError && failure.code === 'invalid_vpn_config') return failure.message;
-		if (failure instanceof ApiError && failure.code === 'too_many_vpn_servers') return failure.message;
-		return t('vpn.failed');
-	}
 
 	async function toggle(next: boolean) {
 		try {
@@ -59,49 +48,29 @@
 			toast.error(t('vpn.failed'));
 		}
 	}
-
-	async function add(event: SubmitEvent) {
-		event.preventDefault();
-		error = '';
-		adding = true;
-		try {
-			vpn.adopt(await api.vpnAddServer(config, name));
-			config = '';
-			name = '';
-			toast.show(t('vpn.added'));
-		} catch (failure) {
-			error = explain(failure);
-		} finally {
-			adding = false;
-		}
-	}
-
-	async function remove(id: string) {
-		try {
-			vpn.adopt(await api.vpnRemoveServer(id));
-		} catch {
-			toast.error(t('vpn.failed'));
-		}
-	}
-
-	async function choose(id: string) {
-		try {
-			await vpn.run('change', () => api.vpnChooseServer(id));
-		} catch {
-			toast.error(t('vpn.failed'));
-		}
-	}
 </script>
 
 <Section id="vpn" title={t('settings.vpn')} lead={t('vpn.lead')}>
-	{#if servers.length > 0}
+	<div class="zone" class:inactive>
 		<Switch
 			bind:checked={enabled}
 			label={t('vpn.use')}
 			hint={t('vpn.use.hint')}
-			disabled={vpn.working}
+			disabled={inactive || vpn.working}
 			onchange={toggle}
 		/>
+	</div>
+
+	{#if !status.available}
+		<div class="setup" role="note">
+			<p class="headline">
+				<Icon name="info" size={18} />
+				<strong>{t('vpn.unavailable.title')}</strong>
+			</p>
+			<p>{t('vpn.unavailable.text')}</p>
+			<pre><code>docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d</code></pre>
+			<p class="meta">{t('vpn.unavailable.docs')}</p>
+		</div>
 	{/if}
 
 	{#if status.enabled}
@@ -117,7 +86,7 @@
 			</p>
 
 			{#if status.failure && kind === 'failed'}
-				<p class="meta">{t(`vpn.failure.${status.failure}` as 'vpn.failure.handshake')}</p>
+				<p class="meta">{t(`vpn.failure.${status.failure}` as 'vpn.failure.stopped')}</p>
 			{/if}
 			{#if kind === 'blocked'}
 				<p class="meta">{t('vpn.blocked.explain')}</p>
@@ -127,10 +96,10 @@
 				<dl>
 					{#if status.server}
 						<dt>{t('vpn.server')}</dt>
-						<dd>{status.server.name} <span class="muted figures">· {status.server.endpoint}</span></dd>
+						<dd class="figures">{status.server}</dd>
 					{/if}
 					{#if exit}
-						<dt>{status.phase === 'connected' ? t('vpn.ip') : t('vpn.ip.last')}</dt>
+						<dt>{t('vpn.ip')}</dt>
 						<dd class="figures">{exit.ip}</dd>
 						{#if place(exit, locale.current)}
 							<dt>{t('vpn.place')}</dt>
@@ -139,16 +108,6 @@
 						{#if exit.network}
 							<dt>{t('vpn.network')}</dt>
 							<dd>{exit.network}</dd>
-						{/if}
-					{/if}
-					{#if status.phase === 'connected'}
-						{#if status.handshake_age_seconds !== null}
-							<dt>{t('vpn.handshake')}</dt>
-							<dd class="figures">{t('vpn.seconds', { count: status.handshake_age_seconds })}</dd>
-						{/if}
-						{#if status.connected_seconds !== null}
-							<dt>{t('vpn.connectedFor')}</dt>
-							<dd class="figures">{formatAge(status.connected_seconds)}</dd>
 						{/if}
 					{/if}
 					{#if status.qobuz}
@@ -162,82 +121,55 @@
 			{/if}
 
 			<div class="actions">
-				<Button variant="quiet" icon="retry" loading={vpn.busy === 'change'} disabled={vpn.working} onclick={change}>
-					{servers.length > 1 ? t('vpn.change') : t('vpn.reconnect')}
+				<Button
+					variant="quiet"
+					icon="retry"
+					loading={vpn.busy === 'change'}
+					disabled={vpn.working || !status.available}
+					onclick={change}
+				>
+					{t('vpn.change')}
 				</Button>
-				<Button variant="quiet" icon="globe" loading={vpn.busy === 'test'} disabled={vpn.working} onclick={test}>
+				<Button
+					variant="quiet"
+					icon="globe"
+					loading={vpn.busy === 'test'}
+					disabled={vpn.working}
+					onclick={test}
+				>
 					{t('vpn.test')}
 				</Button>
 			</div>
 		</div>
 	{/if}
-
-	{#if servers.length > 0}
-		<ul class="servers" aria-label={t('vpn.servers')}>
-			{#each servers as server (server.id)}
-				<li>
-					<span class="what">
-						<span class="title">{server.name}</span>
-						<span class="meta figures">{server.endpoint} · {server.address}</span>
-					</span>
-					{#if vpn.overview.selected === server.id}
-						<span class="inuse"><Icon name="check" size={15} />{t('vpn.inUse')}</span>
-					{:else}
-						<Button size="sm" variant="quiet" disabled={vpn.working} onclick={() => choose(server.id)}>
-							{t('vpn.use.server')}
-						</Button>
-					{/if}
-					<ConfirmButton
-						label={t('common.remove')}
-						question={t('vpn.remove.question')}
-						confirmLabel={t('common.remove')}
-						icon="trash"
-						onconfirm={() => remove(server.id)}
-					/>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-
-	<form onsubmit={add}>
-		<h3>{t('vpn.add')}</h3>
-		<TextField label={t('vpn.add.name')} bind:value={name} autocomplete="off" />
-		<div class="field">
-			<label for="vpn-config">{t('vpn.add.config')}</label>
-			<textarea
-				id="vpn-config"
-				bind:value={config}
-				rows="8"
-				spellcheck="false"
-				autocomplete="off"
-				autocapitalize="off"
-				placeholder={'[Interface]\nPrivateKey = …\nAddress = 10.2.0.2/32\nDNS = 10.2.0.1\n\n[Peer]\nPublicKey = …\nAllowedIPs = 0.0.0.0/0\nEndpoint = 203.0.113.7:51820'}
-				aria-invalid={error ? 'true' : undefined}
-				aria-describedby="vpn-config-hint"
-			></textarea>
-			<p class="hint" id="vpn-config-hint">{t('vpn.add.hint')}</p>
-			{#if error}
-				<p class="error" role="alert">
-					<Icon name="warning" size={15} />
-					<span>{error}</span>
-				</p>
-			{/if}
-		</div>
-		<div>
-			<Button type="submit" variant="quiet" icon="upload" loading={adding} disabled={!config.trim()}>
-				{t('vpn.add.submit')}
-			</Button>
-		</div>
-	</form>
 </Section>
 
 <style>
+	.inactive {
+		opacity: 0.55;
+	}
+
+	.setup,
 	.state {
 		display: grid;
 		gap: var(--space-3);
 		padding: var(--space-4);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
+	}
+
+	.setup {
+		background: var(--sunken);
+		font-size: var(--text-sm);
+	}
+
+	pre {
+		overflow-x: auto;
+		padding: var(--space-3);
+		border-radius: var(--radius-sm);
+		background: var(--bg);
+		font-family: var(--font-mono, ui-monospace, monospace);
+		font-size: var(--text-sm);
 	}
 
 	.state.connected {
@@ -302,96 +234,5 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-	}
-
-	.servers {
-		display: grid;
-		gap: var(--space-2);
-	}
-
-	.servers li {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-3);
-		padding: var(--space-3);
-		border: 1px solid var(--line-soft);
-		border-radius: var(--radius-md);
-	}
-
-	.what {
-		display: grid;
-		flex: 1 1 14rem;
-		min-width: 0;
-	}
-
-	.title {
-		font-weight: 600;
-	}
-
-	.inuse {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1);
-		color: var(--success);
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
-	form {
-		display: grid;
-		gap: var(--space-3);
-	}
-
-	h3 {
-		font-size: var(--text-md);
-	}
-
-	.field {
-		display: grid;
-		gap: var(--space-1);
-	}
-
-	label {
-		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-
-	textarea {
-		width: 100%;
-		padding: var(--space-3);
-		border: 1px solid var(--line);
-		border-radius: var(--radius-md);
-		background: var(--sunken);
-		color: var(--text);
-		font-family: var(--font-mono, ui-monospace, monospace);
-		font-size: var(--text-sm);
-		resize: vertical;
-	}
-
-	textarea::placeholder {
-		color: var(--text-faint);
-	}
-
-	textarea:focus-visible {
-		border-color: var(--accent);
-	}
-
-	textarea[aria-invalid='true'] {
-		border-color: var(--danger);
-	}
-
-	.hint {
-		font-size: var(--text-sm);
-		color: var(--text-muted);
-		text-wrap: pretty;
-	}
-
-	.error {
-		display: flex;
-		align-items: flex-start;
-		gap: var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--danger);
 	}
 </style>
