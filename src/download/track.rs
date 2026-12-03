@@ -145,7 +145,9 @@ impl TrackError {
     fn is_refusal(&self) -> bool {
         match self {
             Self::PreviewOnly => true,
-            Self::Api(error) => error.status() == Some(StatusCode::FORBIDDEN),
+            Self::Api(error) => {
+                error.status() == Some(StatusCode::FORBIDDEN) && !error.is_about_the_network()
+            }
             _ => false,
         }
     }

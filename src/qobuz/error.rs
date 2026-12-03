@@ -116,6 +116,19 @@ impl Error {
         }
     }
 
+    /// The API refuses in words that name the network, a proxy or a VPN: that is not a subscription
+    /// that ended, whatever the status.
+    #[must_use]
+    pub fn is_about_the_network(&self) -> bool {
+        let Self::Api { message, .. } = self else {
+            return false;
+        };
+        let message = message.to_ascii_lowercase();
+        ["vpn", "proxy", "proxies", "datacenter", "data center"]
+            .iter()
+            .any(|word| message.contains(word))
+    }
+
     /// The edge in front of Qobuz refuses this network.
     #[must_use]
     pub fn is_blocked(&self) -> bool {
@@ -206,6 +219,25 @@ mod tests {
                 r#"{"status":"error","code":404,"message":"No result matching given argument"}"#
             ),
             "Qobuz API error 404: No result matching given argument"
+        );
+    }
+
+    #[test]
+    fn a_refusal_that_names_a_vpn_or_a_proxy_is_about_the_network() {
+        let vpn = Error::from_response(
+            StatusCode::FORBIDDEN,
+            r#"{"message":"Proxies and VPN are not allowed"}"#,
+        );
+        let account = Error::from_response(
+            StatusCode::FORBIDDEN,
+            r#"{"message":"Your subscription does not allow this"}"#,
+        );
+
+        assert!(vpn.is_about_the_network());
+        assert!(!account.is_about_the_network());
+        assert!(
+            !Error::from_response(StatusCode::FORBIDDEN, "<html>Access Denied</html>")
+                .is_about_the_network()
         );
     }
 
