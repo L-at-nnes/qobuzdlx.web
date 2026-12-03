@@ -6,7 +6,7 @@
 //
 // The scene is read from the address of the page: /downloads?scene=break. It is one of queue
 // (the default), short, break, rate_limited, paused or empty; vpn and vpn_blocked show the VPN
-// connected, or connected to an address Qobuz refuses. Nothing here talks to Qobuz.
+// connected, or connected to an address Qobuz refuses, and vpn_none an installation with no gluetun. Nothing here talks to Qobuz.
 
 async (page) => {
 	const ALBUMS = [
@@ -360,25 +360,20 @@ async (page) => {
 		return { total: items.length, offset, items: items.slice(offset, offset + limit) };
 	};
 
-	// A VPN server and an exit made of documentation addresses (RFC 5737, RFC 6996)
-	const vpnOverview = (scene) => {
+	// What gluetun would say, with documentation addresses (RFC 5737, RFC 6996)
+	const vpnStatus = (scene) => {
+		if (scene === 'vpn_none') {
+			return { available: false, enabled: false, phase: 'off', failure: null, server: null, exit: null, qobuz: null };
+		}
 		const blocked = scene === 'vpn_blocked';
 		return {
-			status: {
-				enabled: true,
-				phase: 'connected',
-				failure: null,
-				server: { id: 'a1b2c3d4e5f6', name: 'Zurich 12', endpoint: '203.0.113.7:51820' },
-				exit: { ip: '203.0.113.42', country: 'CH', region: 'Zurich', city: 'Zurich', network: 'AS64500 Example Network' },
-				handshake_age_seconds: 41,
-				connected_seconds: 5400,
-				qobuz: { verdict: blocked ? 'blocked' : 'reachable', age_seconds: 120 }
-			},
-			servers: [
-				{ id: 'a1b2c3d4e5f6', name: 'Zurich 12', endpoint: '203.0.113.7:51820', address: '10.2.0.2/32' },
-				{ id: 'f6e5d4c3b2a1', name: 'Amsterdam 4', endpoint: '203.0.113.8:51820', address: '10.2.0.2/32' }
-			],
-			selected: 'a1b2c3d4e5f6'
+			available: true,
+			enabled: true,
+			phase: 'connected',
+			failure: null,
+			server: 'node-fr-12.example.net',
+			exit: { ip: '203.0.113.42', country: 'France', region: 'Île-de-France', city: 'Paris', network: 'AS64500 Example Network' },
+			qobuz: { verdict: blocked ? 'blocked' : 'reachable', age_seconds: 120 }
 		};
 	};
 
@@ -396,7 +391,7 @@ async (page) => {
 				account: { id: 1, display_name: 'Démonstration', email: null, plan: 'Studio Premier' }
 			});
 		}
-		if (path === '/api/vpn' && method === 'GET' && scene.startsWith('vpn')) return json(route, vpnOverview(scene));
+		if (path === '/api/vpn' && method === 'GET' && scene.startsWith('vpn')) return json(route, vpnStatus(scene));
 		if (path === '/api/downloads' && method === 'GET') {
 			return json(route, { ...view(scene, url), progress: progress(scene) });
 		}

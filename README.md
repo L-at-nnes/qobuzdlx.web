@@ -32,7 +32,7 @@ I rewrote it because I was not happy with the interface or with the language it 
 - **Switch accounts** under **Settings → Qobuz account**. Sign out and use the form that appears in the same section. You can also sign in from the home screen.
 - **Signing out does not lose the queue.** Sign out, or let the session expire: the running item goes back to waiting instead of failing, and everything resumes by itself once you sign in again, with this account or another one. The queue can also be paused and resumed by hand, and a pause lasts until you lift it, a restart of the server included. The queue and the settings stay within reach while signed out.
 - **When Qobuz cannot be reached, nothing is failed.** A network that drops or a gateway that answers in Qobuz's place: the item goes back to its place, the queue waits and tries again by itself, 10 seconds at first, doubling up to 10 minutes, and the saved session is kept and opened again when Qobuz answers. An address Qobuz refuses outright (a VPN, a hosted server) is another matter: waiting would not change it, so the queue stops with a notice instead of trying every hour. The Downloads page and the sign-in screen say what is going on.
-- **An optional VPN.** Paste a `WireGuard` configuration under **Settings → VPN** (or mount a file in Docker) and every request to Qobuz goes through that server, with no network interface and no administrator rights. A band at the top of the page says it is connected, with the address and the place the requests come from; it is not there at all while the VPN is off. See [Using a VPN](#using-a-vpn).
+- **An optional VPN, through [gluetun](https://github.com/qdm12/gluetun).** Start the `gluetun` container beside the application (one extra compose file, your WireGuard key in `.env`) and the requests to Qobuz go through it. A band at the top of the page says it is connected, with the address and the place the requests come from, and says so when Qobuz refuses that address; *Change IP* asks `gluetun` for another server. Without `gluetun` the section stays grey and nothing changes. See [Using a VPN](#using-a-vpn).
 - **Requests that look like the web player's.** The TLS handshake, the HTTP/2 settings and the headers are those of a recent Chrome on Windows, in the order Chrome writes them, with the headers the player of Qobuz sends to its own API.
 - **A subscription that ends does not burn through the queue.** A free account still signs in, but Qobuz only gives it 30 second previews. When three tracks in a row are refused with not a single file written in between, the queue stops with a notice, puts the item back where it was and fails nothing; the same happens if Qobuz says outright, when the account is checked at each long break (one request), that it can stream neither lossless nor hi-res. Sign in with another account and it goes on by itself, or press *Go on* once the subscription is back.
 - **It tells you when it stops.** A queue left to run for days can stop without anyone looking: the session expired, the disk is full, the subscription ended, the network is refused. Each sends a `queue_halted` event to [extensions](#extensions), which is what a notification webhook listens to.
@@ -92,7 +92,8 @@ The Compose file reads these values from `.env`:
 | `ALLOW_OPEN` | `0` | Set to `1` if you intentionally run without an interface password |
 | `DOWNLOADS_DIR` | `downloads` | A name keeps the music in a Docker volume; a path (`/srv/music`) puts it in that folder of the host |
 | `COOKIE_SECURE` | `false` | `true` behind a reverse proxy that serves the interface over HTTPS |
-| `WIREGUARD_CONFIG` | none | Path, inside the container, of a `WireGuard` configuration to use as the VPN. See [Using a VPN](#using-a-vpn) |
+| `GLUETUN_URL` | none | The control server of the [`gluetun`](#using-a-vpn) that provides the VPN. Naming it switches the VPN on; `docker-compose.vpn.yml` sets it |
+| `GLUETUN_PROXY` | the same host, port 8888 | The proxy of that `gluetun` |
 
 The application runs as an unprivileged user (uid 65532): a folder of the host given as `DOWNLOADS_DIR` has to belong to it (`sudo chown -R 65532 /srv/music`).
 
@@ -145,28 +146,45 @@ cd web && npm run check && npm test
 
 ## Using a VPN
 
-The VPN is optional and off by default. It is a `WireGuard` client that runs inside the application: it creates no network interface, changes no route and needs no administrator rights or container capability, so the Docker image stays as locked down as it is. Only the requests of QobuzDLX to Qobuz and its CDN go through it, nothing else on the machine.
+The VPN is optional and off by default. It is a [`gluetun`](https://github.com/qdm12/gluetun) container that runs beside the application: `gluetun` holds your WireGuard key, picks the server, and keeps its firewall shut when its tunnel drops, so a dropped VPN stops the requests instead of sending them from your own address. QobuzDLX sends its requests to Qobuz through the proxy of `gluetun`, and talks to its control server to know where the requests come from and to ask for another server. Only those requests go through the VPN, not the interface.
 
-1. Get a `WireGuard` configuration from your provider (a `.conf` file with an `[Interface]` and a `[Peer]` with an `Endpoint`).
-2. Open **Settings → VPN**, paste it, optionally give it a name, and press *Add the server*. Add several to be able to change servers.
-3. Switch on *Use the VPN*. It connects, and connects again by itself each time the application starts.
+1. Get the WireGuard private key of your provider. With Proton VPN: *Downloads*, *WireGuard configuration*, make a configuration (any server) and keep the `PrivateKey` line. Only that key is needed: `gluetun` chooses the servers itself.
+2. Put it in the `.env` file next to `docker-compose.yml`, with the countries (and, if you like, a city) to choose servers from:
+
+   ```bash
+   WIREGUARD_PRIVATE_KEY=the-key-from-the-PrivateKey-line
+   SERVER_COUNTRIES=France
+   # SERVER_CITIES=Paris
+   ```
+
+3. Start both containers with the VPN file added to the usual one:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d
+   ```
+
+   The VPN is then on, and connects again by itself each time the containers start. Without the second file, nothing changes.
 
 <p align="center">
-  <img src="docs/screenshots/vpn-connected-light.png" alt="The VPN settings: connected, with the server, the IP address, the place, the network, the last handshake and what Qobuz answers" width="880">
+  <img src="docs/screenshots/vpn-connected-light.png" alt="The VPN settings: connected, with the server, the IP address, the place, the network and what Qobuz answers" width="880">
 </p>
 
-What the page tells you, while the VPN is on: whether it is connected, the server, the IP address the requests come from and where it is, the network that owns it, when the last handshake happened, how long it has been up and what Qobuz answers through it. The same, in short, is in a band at the top of every page; with the VPN off the band is not there at all. *Change IP* disconnects and connects again to the next server of the list (to the same one when there is only one); *Test Qobuz* sends one request to Qobuz through the VPN and says whether it answers or turns the address away.
+While the VPN is on, the page tells you whether it is connected, the server, the IP address the requests come from and where it is, the network that owns it and what Qobuz answers through it. The same, in short, is in a band at the top of every page; with the VPN off the band is not there at all. *Change IP* asks `gluetun` to stop its VPN and start it again, which picks another server; *Test Qobuz* sends one request to Qobuz through the VPN and says whether it answers or turns the address away. The switch turns the VPN off for the requests of QobuzDLX (they then go out directly), and on again.
 
 <p align="center">
   <img src="docs/screenshots/vpn-blocked-dark.png" alt="Connected, but Qobuz refuses the address of the VPN: the band and the card say so and offer to change the IP" width="880">
 </p>
 
-- **Qobuz refuses the address of many VPNs.** It is tested as soon as the VPN is connected. When Qobuz turns the address away the band says so and offers to change server, and a queue that stops on a block says it is the VPN that is refused instead of leaving you to guess. Nothing fails and what is waiting is kept.
-- **It never falls back to your own address.** With the VPN on, a tunnel that is down or has not shaken hands yet makes the requests fail and wait; they do not go out directly. Switching the VPN off sends them directly again.
-- **The key stays on the server.** The configurations are kept in `vpn.json` in the configuration folder (readable by its owner only on Linux and macOS) and are never sent back to the page: a server is shown by its name, its endpoint and its address. An error about a configuration says what is wrong without quoting it.
-- **In Docker**, to use a configuration without the interface, mount the file and point `WIREGUARD_CONFIG` at it (see the commented lines of `docker-compose.yml`). The VPN is then switched on the first time the file is read; after that you can switch it off from the page.
-- **What is asked outside the tunnel:** the address of the `WireGuard` server, once per connection, and the UDP packets of the tunnel itself. The exit address is looked up *through* the tunnel, at `ipinfo.io`, which therefore sees the address of the VPN server and nothing else.
-- **Limits.** Only the first `[Peer]` of a configuration is used, and a configuration needs an `Endpoint`. The tunnel is made of the [`wgproxyrs`](https://crates.io/crates/wgproxyrs) crate, on top of Cloudflare's `boringtun` and `smoltcp`.
+<p align="center">
+  <img src="docs/screenshots/vpn-none-light.png" alt="The VPN section greyed out, with the command that starts gluetun, when no gluetun is running" width="880">
+</p>
+
+- **Qobuz refuses the addresses of many VPN servers**, and some others simply do not answer. Qobuz is tested as soon as the VPN is connected, and again after each *Change IP*. When Qobuz turns the address away the band says so and offers another server, and a queue that stops on a block says it is the VPN that is refused instead of leaving you to guess. Nothing fails and what is waiting is kept. The servers of one provider are not all alike: if the exits of a country are mostly refused, try a city with `SERVER_CITIES`.
+- **It never falls back to your own address.** With the VPN on, a tunnel that is down makes the requests fail and wait; they do not go out directly. Only switching the VPN off sends them directly.
+- **Without `gluetun`** the section is grey and shows the command above. A VPN that was on stays shown, with a switch to turn it off, if `gluetun` goes away.
+- **The control server stays inside the Compose network.** Nothing is published on the host. `gluetun/auth.toml` lets the other containers of the project read the state of the VPN and restart it, and nothing else.
+- **Another provider, or `gluetun` somewhere else.** `VPN_SERVICE_PROVIDER` and the other settings of `gluetun` are in [its wiki](https://github.com/qdm12/gluetun-wiki) and can be added to `docker-compose.vpn.yml` (some providers want `WIREGUARD_ADDRESSES` too). To use a `gluetun` that is not named `gluetun` in the same project, set `GLUETUN_URL` (and `GLUETUN_PROXY` if its proxy is not on the same host, port 8888).
+- **What is asked outside the VPN:** the control server of `gluetun`. The address shown comes from `gluetun` itself.
 
 ## Importing thousands of links
 
@@ -278,7 +296,7 @@ Only the first hundred waiting items and the last twenty finished ones are asked
 
 1. Start the server on another port than the usual one, with throwaway folders: `CONFIG_PATH=/tmp/demo/config DOWNLOADS_PATH=/tmp/demo/music BIND=127.0.0.1:8091 cargo run`.
 2. Start the interface in development, in `web/`: `npm run dev`.
-3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected and `scene=vpn_blocked` connected to an address Qobuz refuses.
+3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected, `scene=vpn_blocked` connected to an address Qobuz refuses and `scene=vpn_none` the grey section of an installation without `gluetun`.
 
 ## Extensions
 
