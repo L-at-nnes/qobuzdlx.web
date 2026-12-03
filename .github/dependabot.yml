@@ -1,0 +1,20 @@
+# Proposes the updates of what the project depends on, so that a fixed vulnerability reaches it
+# without anyone having to look. The checks of GitHub run on each proposal.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

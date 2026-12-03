@@ -64,6 +64,13 @@ jobs:
           cargo clippy --all-targets
           cargo test
 
+      # A dependency with a known vulnerability, or with a license that does not go with the MIT of
+      # this project, stops the build here, before an image is published (see deny.toml)
+      - name: Dependencies
+        run: |
+          cargo install cargo-deny --locked --version 0.22.1
+          cargo deny check advisories licenses
+
   build:
     name: Build ${{ matrix.arch }}
     needs: checks

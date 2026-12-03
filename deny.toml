@@ -1,0 +1,23 @@
+# What `cargo deny check` accepts: no known vulnerability, and only licenses that go with the MIT
+# license of this project. Run by the checks of GitHub; locally: `cargo deny check advisories licenses`.
+
+[advisories]
+# A crate taken off crates.io by its author is worth a warning, not a failed build
+yanked = "warn"
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "0BSD",
+    "Unlicense",
+    "MPL-2.0",
+    "CDLA-Permissive-2.0",
+]
