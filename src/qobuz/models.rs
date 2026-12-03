@@ -286,7 +286,10 @@ impl Track {
         self.parental_warning.unwrap_or(false)
     }
 
-    /// The album list sometimes includes the same track metadata as the track endpoint.
+    /// The listing of an album gives the same metadata as the track endpoint (checked on real answers:
+    /// title, numbers, duration, ISRC, performer, composer, flags). What it leaves out is the
+    /// address of the track and its album, and the tags fall back to those of the album, which the
+    /// job has already.
     #[must_use]
     pub fn has_full_details(&self) -> bool {
         let named = |person: &Option<Person>| {
@@ -306,15 +309,6 @@ impl Track {
                 .isrc
                 .as_deref()
                 .is_some_and(|isrc| !isrc.trim().is_empty())
-            && self
-                .url
-                .as_deref()
-                .is_some_and(|url| !url.trim().is_empty())
-            && self
-                .album
-                .as_ref()
-                .and_then(|album| album.release_date_original.as_deref())
-                .is_some_and(|date| !date.trim().is_empty())
     }
 }
 

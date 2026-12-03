@@ -1,0 +1,437 @@
+{
+  "created_at": 1698065509,
+  "description": "Discover a selection of jazz for a rainy day curated by Qobuz Club!\r\nQobuz Club is the exclusive online club for audiophiles and music lovers.",
+  "duration": 10441,
+  "featured_artists": [],
+  "genres": [
+    {
+      "color": "#0070ef",
+      "id": 80,
+      "name": "Jazz",
+      "path": [
+        80
+      ],
+      "percent": 50,
+      "slug": "jazz"
+    }
+  ],
+  "id": 17495305,
+  "image": {
+    "covers": [
+      "https://static.qobuz.com/images/covers/ba/9w/kni3a999e9wba_300.jpg",
+      "https://static.qobuz.com/images/covers/ub/wb/toi2zbudxwbub_300.jpg",
+      "https://static.qobuz.com/images/covers/va/bq/sr1a81pyqbqva_300.jpg",
+      "https://static.qobuz.com/images/covers/ab/9w/tt4kc3v4u9wab_300.jpg"
+    ],
+    "rectangle": "https://static.qobuz.com/images/playlists/17495305_3f4bfd309b47fc75e49d4c20f8fbe140_rectangle.jpg"
+  },
+  "image_rectangle": [
+    "https://static.qobuz.com/images/playlists/17495305_3f4bfd309b47fc75e49d4c20f8fbe140_rectangle.jpg"
+  ],
+  "image_rectangle_mini": [
+    "https://static.qobuz.com/images/playlists/17495305_3f4bfd309b47fc75e49d4c20f8fbe140_rectangle_mini.jpg"
+  ],
+  "images": [
+    "https://static.qobuz.com/images/covers/ba/9w/kni3a999e9wba_50.jpg",
+    "https://static.qobuz.com/images/covers/ub/wb/toi2zbudxwbub_50.jpg",
+    "https://static.qobuz.com/images/covers/va/bq/sr1a81pyqbqva_50.jpg",
+    "https://static.qobuz.com/images/covers/ab/9w/tt4kc3v4u9wab_50.jpg"
+  ],
+  "images150": [
+    "https://static.qobuz.com/images/covers/ba/9w/kni3a999e9wba_150.jpg",
+    "https://static.qobuz.com/images/covers/ub/wb/toi2zbudxwbub_150.jpg",
+    "https://static.qobuz.com/images/covers/va/bq/sr1a81pyqbqva_150.jpg",
+    "https://static.qobuz.com/images/covers/ab/9w/tt4kc3v4u9wab_150.jpg"
+  ],
+  "images300": [
+    "https://static.qobuz.com/images/covers/ba/9w/kni3a999e9wba_300.jpg",
+    "https://static.qobuz.com/images/covers/ub/wb/toi2zbudxwbub_300.jpg",
+    "https://static.qobuz.com/images/covers/va/bq/sr1a81pyqbqva_300.jpg",
+    "https://static.qobuz.com/images/covers/ab/9w/tt4kc3v4u9wab_300.jpg"
+  ],
+  "is_collaborative": false,
+  "is_featured": true,
+  "is_public": true,
+  "name": "Qobuz Club: Jazz For A Rainy Day",
+  "owner": {
+    "id": 2097315,
+    "name": "Qobuz Club"
+  },
+  "public_at": 1698012000,
+  "slug": "qobuz-club-jazz-for-a-rainy-day",
+  "stores": [
+    "AU-en",
+    "NZ-en",
+    "DK-en",
+    "FI-en",
+    "NO-en",
+    "SE-en",
+    "BE-nl",
+    "NL-nl",
+    "GB-en",
+    "IE-en",
+    "US-en",
+    "CA-en",
+    "ES-es",
+    "AR-es",
+    "CL-es",
+    "CO-es",
+    "MX-es",
+    "AT-de",
+    "CH-de",
+    "DE-de",
+    "LU-de",
+    "BR-pt",
+    "PT-pt",
+    "IT-it"
+  ],
+  "tags": [
+    {
+      "color": "",
+      "featured_tag_id": "24",
+      "genre_tag": null,
+      "is_discover": true,
+      "name_json": "{\"fr\":\"Humeurs\",\"en\":\"Moods\",\"de\":\"Moods\",\"it\":\"Umori\",\"nl\":\"Moods\",\"es\":\"Humores\",\"pt\":\"Moods\",\"pl\":\"Nastr\\u00f3j\",\"ja\":\"\\u30e0\\u30fc\\u30c9\"}",
+      "slug": "mood"
+    },
+    {
+      "color": "",
+      "featured_tag_id": "14",
+      "genre_tag": {
+        "genre_id": "80",
+        "name": "Jazz"
+      },
+      "is_discover": false,
+      "name_json": "{\"fr\":\"Jazz\",\"en\":\"Jazz\",\"de\":\"Jazz\",\"it\":\"Jazz\",\"nl\":\"Jazz\",\"es\":\"Jazz\",\"pt\":\"Jazz\",\"pl\":\"Jazz\",\"ja\":\"\\u30b8\\u30e3\\u30ba\"}",
+      "slug": "jazz"
+    }
+  ],
+  "timestamp_position": 1697134560,
+  "tracks": {
+    "items": [
+      {
+        "album": {
+          "artist": {
+            "albums_count": 4508,
+            "id": 22720,
+            "image": null,
+            "name": "Billie Holiday",
+            "picture": null,
+            "slug": "billie-holiday"
+          },
+          "displayable": true,
+          "downloadable": false,
+          "duration": 15415,
+          "genre": {
+            "color": "#0070ef",
+            "id": 89,
+            "name": "Jazzgesang",
+            "path": [
+              80,
+              89
+            ],
+            "slug": "jazz-vocal"
+          },
+          "hires": false,
+          "hires_streamable": false,
+          "id": "kni3a999e9wba",
+          "image": {
+            "large": "https://static.qobuz.com/images/covers/ba/9w/kni3a999e9wba_600.jpg",
+            "small": "https://static.qobuz.com/images/covers/ba/9w/kni3a999e9wba_230.jpg",
+            "thumbnail": "https://static.qobuz.com/images/covers/ba/9w/kni3a999e9wba_50.jpg"
+          },
+          "label": {
+            "albums_count": 162,
+            "id": 141304,
+            "name": "Nostalgic Melody Music Production",
+            "slug": "nostalgic-melody-music-production",
+            "supplier_id": 32
+          },
+          "maximum_bit_depth": 16,
+          "maximum_channel_count": 2,
+          "maximum_sampling_rate": 44.1,
+          "maximum_technical_specifications": "16 bits / 44.1 kHz - Stereo ",
+          "media_count": 1,
+          "parental_warning": false,
+          "popularity": 0,
+          "previewable": true,
+          "purchasable": false,
+          "purchasable_at": null,
+          "qobuz_id": 92228033,
+          "release_date_download": "2021-02-18",
+          "release_date_original": "2021-02-18",
+          "release_date_purchase": "2021-02-18",
+          "release_date_stream": "2021-02-18",
+          "released_at": 1613602800,
+          "sampleable": true,
+          "streamable": true,
+          "streamable_at": 1783807200,
+          "title": "Our Favourites",
+          "tracks_count": 67,
+          "upc": "4260206098027",
+          "version": null
+        },
+        "audio_info": {
+          "replaygain_track_gain": -5.02,
+          "replaygain_track_peak": 0.987183
+        },
+        "composer": {
+          "id": 444824,
+          "name": "Harold Arlen"
+        },
+        "copyright": "2021 Nostalgic Melody Music Production 2020 Nostalgic Melody Music Production",
+        "created_at": 1698065540,
+        "displayable": true,
+        "downloadable": true,
+        "duration": 221,
+        "hires": false,
+        "hires_streamable": false,
+        "id": 92228043,
+        "isrc": "DEZ922000730",
+        "maximum_bit_depth": 16,
+        "maximum_channel_count": 2,
+        "maximum_sampling_rate": 44.1,
+        "maximum_technical_specifications": "16 bits / 44.1 kHz - Stereo ",
+        "media_number": 1,
+        "parental_warning": false,
+        "performer": {
+          "id": 22720,
+          "name": "Billie Holiday"
+        },
+        "performers": "Harold Arlen, Composer, Lyricist - Ted Koehler, Composer, Lyricist - Billie Holiday, Artist, MainArtist - REDWOOD MUSIC LTD, MusicPublisher",
+        "playlist_track_id": 3649696671,
+        "position": 1,
+        "previewable": true,
+        "purchasable": true,
+        "purchasable_at": 1783807200,
+        "release_date_download": "2021-02-18",
+        "release_date_original": "2021-02-18",
+        "release_date_purchase": "2021-02-18",
+        "release_date_stream": "2021-02-18",
+        "sampleable": true,
+        "streamable": true,
+        "streamable_at": 1783807200,
+        "title": "Stormy Weather",
+        "track_number": 10,
+        "version": null,
+        "work": null
+      },
+      {
+        "album": {
+          "artist": {
+            "albums_count": 2199,
+            "id": 27183,
+            "image": null,
+            "name": "Bill Evans",
+            "picture": null,
+            "slug": "bill-evans"
+          },
+          "displayable": true,
+          "downloadable": false,
+          "duration": 3484,
+          "genre": {
+            "color": "#0070ef",
+            "id": 80,
+            "name": "Jazz",
+            "path": [
+              80
+            ],
+            "slug": "jazz"
+          },
+          "hires": true,
+          "hires_streamable": true,
+          "id": "toi2zbudxwbub",
+          "image": {
+            "large": "https://static.qobuz.com/images/covers/ub/wb/toi2zbudxwbub_600.jpg",
+            "small": "https://static.qobuz.com/images/covers/ub/wb/toi2zbudxwbub_230.jpg",
+            "thumbnail": "https://static.qobuz.com/images/covers/ub/wb/toi2zbudxwbub_50.jpg"
+          },
+          "label": {
+            "albums_count": 2722,
+            "id": 247707,
+            "name": "Craft Recordings",
+            "slug": "craft-recordings-1",
+            "supplier_id": 1
+          },
+          "maximum_bit_depth": 24,
+          "maximum_channel_count": 2,
+          "maximum_sampling_rate": 192,
+          "media_count": 1,
+          "parental_warning": false,
+          "popularity": 0,
+          "previewable": true,
+          "purchasable": false,
+          "purchasable_at": null,
+          "qobuz_id": 149676584,
+          "release_date_download": "1980-01-01",
+          "release_date_original": "1980-01-01",
+          "release_date_purchase": "1980-01-01",
+          "release_date_stream": "1980-01-01",
+          "released_at": 315529200,
+          "sampleable": true,
+          "streamable": true,
+          "streamable_at": 1795042800,
+          "title": "You Must Believe In Spring",
+          "tracks_count": 10,
+          "upc": "0888072262577",
+          "version": "Remastered 2022"
+        },
+        "audio_info": {
+          "replaygain_track_gain": 0.78,
+          "replaygain_track_peak": 0.814667
+        },
+        "composer": {
+          "id": 27183,
+          "name": "Bill Evans"
+        },
+        "copyright": "℗ 2022 Craft Recordings, Distributed by Concord.",
+        "created_at": 1698065555,
+        "displayable": true,
+        "downloadable": true,
+        "duration": 244,
+        "hires": true,
+        "hires_streamable": true,
+        "id": 149676588,
+        "isrc": "USC4R2212083",
+        "maximum_bit_depth": 24,
+        "maximum_channel_count": 2,
+        "maximum_sampling_rate": 192,
+        "media_number": 1,
+        "parental_warning": false,
+        "performer": {
+          "id": 27183,
+          "name": "Bill Evans"
+        },
+        "performers": "Bill Evans, MainArtist, Composer - HELEN KEANE, Producer - Tommy Lipuma, Producer - Doug Sax, MasteringEngineer - Al Schmitt, RecordingEngineer, RemixingEngineer - Karen Gallinger, ComposerLyricist",
+        "playlist_track_id": 3649696781,
+        "position": 2,
+        "previewable": true,
+        "purchasable": true,
+        "purchasable_at": 1795129200,
+        "release_date_download": "1980-01-01",
+        "release_date_original": "1980-01-01",
+        "release_date_purchase": "1980-01-01",
+        "release_date_stream": "1980-01-01",
+        "sampleable": true,
+        "streamable": true,
+        "streamable_at": 1795042800,
+        "title": "We Will Meet Again",
+        "track_number": 4,
+        "version": "Remastered 2022",
+        "work": null
+      },
+      {
+        "album": {
+          "artist": {
+            "albums_count": 42,
+            "id": 10797781,
+            "image": null,
+            "name": "Patricia Barber",
+            "picture": null,
+            "slug": "patricia-barber-2"
+          },
+          "displayable": true,
+          "downloadable": false,
+          "duration": 2777,
+          "genre": {
+            "color": "#0070ef",
+            "id": 80,
+            "name": "Jazz",
+            "path": [
+              80
+            ],
+            "slug": "jazz"
+          },
+          "hires": false,
+          "hires_streamable": false,
+          "id": "sr1a81pyqbqva",
+          "image": {
+            "large": "https://static.qobuz.com/images/covers/va/bq/sr1a81pyqbqva_600.jpg",
+            "small": "https://static.qobuz.com/images/covers/va/bq/sr1a81pyqbqva_230.jpg",
+            "thumbnail": "https://static.qobuz.com/images/covers/va/bq/sr1a81pyqbqva_50.jpg"
+          },
+          "label": {
+            "albums_count": 11,
+            "id": 4708196,
+            "name": "Premonition Records",
+            "slug": "premonition-records-3",
+            "supplier_id": 59
+          },
+          "maximum_bit_depth": 16,
+          "maximum_channel_count": 2,
+          "maximum_sampling_rate": 44.1,
+          "maximum_technical_specifications": "16 bits / 44.1 kHz - Stereo ",
+          "media_count": 1,
+          "parental_warning": false,
+          "popularity": 0,
+          "previewable": true,
+          "purchasable": false,
+          "purchasable_at": null,
+          "qobuz_id": 203853957,
+          "release_date_download": "1999-10-19",
+          "release_date_original": "1999-10-19",
+          "release_date_purchase": "1999-10-19",
+          "release_date_stream": "1999-10-19",
+          "released_at": 940284000,
+          "sampleable": true,
+          "streamable": true,
+          "streamable_at": 1777845600,
+          "title": "Companion",
+          "tracks_count": 8,
+          "upc": "0193483203799",
+          "version": null
+        },
+        "audio_info": {
+          "replaygain_track_gain": -0.9,
+          "replaygain_track_peak": 0.988556
+        },
+        "composer": {
+          "id": 10797781,
+          "name": "Patricia Barber"
+        },
+        "copyright": "1999 Premonition Records 1999 Premonition Records",
+        "created_at": 1698065570,
+        "displayable": true,
+        "downloadable": true,
+        "duration": 309,
+        "hires": false,
+        "hires_streamable": false,
+        "id": 203853961,
+        "isrc": "USPR59900004",
+        "maximum_bit_depth": 16,
+        "maximum_channel_count": 2,
+        "maximum_sampling_rate": 44.1,
+        "maximum_technical_specifications": "16 bits / 44.1 kHz - Stereo ",
+        "media_number": 1,
+        "parental_warning": false,
+        "performer": {
+          "id": 10797781,
+          "name": "Patricia Barber"
+        },
+        "performers": "Patricia Barber, Composer, MainArtist",
+        "playlist_track_id": 3649697511,
+        "position": 3,
+        "previewable": true,
+        "purchasable": true,
+        "purchasable_at": 1777845600,
+        "release_date_download": "1999-10-19",
+        "release_date_original": "1999-10-19",
+        "release_date_purchase": "1999-10-19",
+        "release_date_stream": "1999-10-19",
+        "sampleable": true,
+        "streamable": true,
+        "streamable_at": 1777845600,
+        "title": "Let It Rain",
+        "track_number": 4,
+        "version": null,
+        "work": null
+      }
+    ],
+    "limit": 3,
+    "offset": 0,
+    "total": 30
+  },
+  "tracks_count": 30,
+  "updated_at": 1796238978,
+  "users_count": 2209
+}

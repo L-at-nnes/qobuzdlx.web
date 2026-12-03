@@ -85,10 +85,21 @@ impl Job {
             item.track_number = item.position;
         }
 
-        // The listing of a playlist does not say enough about the album of a track
-        let album_id = match self.track_info(item.id).await? {
-            Some(info) => info.album.map(|album| album.id),
-            None => None,
+        // The listing of a playlist names the album of each track: asking for the track only to learn
+        // it would be one more request for each of them
+        let listed_album = item
+            .album
+            .as_ref()
+            .map(|album| album.id.clone())
+            .filter(|id| !id.is_empty());
+        let album_id = if let Some(id) = listed_album {
+            self.wait_for_track().await?;
+            Some(id)
+        } else {
+            match self.track_info(item.id).await? {
+                Some(info) => info.album.map(|album| album.id),
+                None => None,
+            }
         };
         let Some(album_id) = album_id else {
             self.outcome.unavailable();

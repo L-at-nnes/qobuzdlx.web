@@ -690,6 +690,49 @@ async fn a_playlist_gathers_tracks_of_several_albums_with_an_m3u8_in_order() {
 }
 
 #[tokio::test]
+async fn a_playlist_that_names_the_album_of_each_track_does_not_ask_for_each_track() {
+    let rig = Rig::new().await;
+    rig.add_album("a1", "Kind of Blue", "Miles Davis", &KIND_OF_BLUE);
+    rig.add_playlist(7, "Evening", &[(11, 1), (12, 2)]);
+
+    let (result, outcome) = rig.run(ItemKind::Playlist, "7").await;
+
+    result.unwrap();
+    assert_eq!(outcome.downloaded, 2);
+    assert_eq!(
+        rig.server.count("/api/track/get"),
+        0,
+        "the listing names the album: one request per track saved"
+    );
+    assert_eq!(
+        rig.server.count("/api/album/get"),
+        1,
+        "the album is read once"
+    );
+}
+
+#[tokio::test]
+async fn a_playlist_that_does_not_name_the_album_asks_for_the_track() {
+    let rig = Rig::new().await;
+    rig.add_album("a1", "Kind of Blue", "Miles Davis", &KIND_OF_BLUE);
+    rig.add_playlist(7, "Evening", &[(11, 1)]);
+    // The listing of the playlist: tracks without their album
+    rig.server.on("/api/playlist/get", |_| {
+        Reply::json(json!({
+            "id": 7, "name": "Evening", "tracks_count": 1,
+            "tracks": { "offset": 0, "limit": 500, "total": 1, "items": [
+                { "id": 11, "title": "So What", "position": 1, "playlist_track_id": 5_000_000_011u64 }
+            ] }
+        }))
+    });
+
+    let (result, _) = rig.run(ItemKind::Playlist, "7").await;
+
+    result.unwrap();
+    assert_eq!(rig.server.count("/api/track/get"), 1);
+}
+
+#[tokio::test]
 async fn two_tracks_with_the_same_name_in_a_playlist_do_not_overwrite_each_other() {
     let rig = Rig::new().await;
     rig.add_album("a1", "First", "Artist", &[(31, 1, "Intro")]);

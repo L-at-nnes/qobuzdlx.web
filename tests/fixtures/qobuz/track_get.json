@@ -1,0 +1,174 @@
+{
+  "album": {
+    "ai_generated": null,
+    "area": null,
+    "articles": [],
+    "artist": {
+      "albums_count": 768,
+      "id": 27940,
+      "image": null,
+      "name": "Björk",
+      "picture": null,
+      "slug": "bjork"
+    },
+    "artists": [
+      {
+        "id": 27940,
+        "name": "Björk",
+        "roles": [
+          "main-artist"
+        ]
+      },
+      {
+        "id": 8116136,
+        "name": "The Hamrahlíð Choir",
+        "roles": [
+          "main-artist"
+        ]
+      }
+    ],
+    "awards": [
+      {
+        "award_id": "151",
+        "award_slug": "qobuzalbumoftheweek",
+        "awarded_at": 1795734000,
+        "name": "Qobuz’ Album der Woche",
+        "publication_id": "2",
+        "publication_name": "Qobuz",
+        "publication_slug": "qobuz",
+        "slug": "qobuz"
+      }
+    ],
+    "catchline": "",
+    "composer": {
+      "albums_count": 17713390,
+      "id": 573076,
+      "image": null,
+      "name": "Various Composers",
+      "picture": null,
+      "slug": "various-composers"
+    },
+    "copyright": "2026 One Little Independent Records 2026 One Little Independent Records",
+    "created_at": 0,
+    "description": "<p>Hat Björk vielleicht soeben das beste Weihnachtsalbum des Jahres 2026 veröffentlicht? Mit <em>Björk Orkestral</em>, in Begleitung ihrer kleinen Wichtel, den Stimmen des Hamrahlíð Choir, legt die Isländerin jedenfalls ihr bisher märchenhaftestes Live-Album vor. Die Platte dokumentiert eines der vier Benefizkonzerte, die Björk im Oktober 2021, zum Ausklang der Covid-Pandemie, in der Harpa gab, dem prachtvollen Konzerthaus, das über der dunstigen Bucht von Reykjavik zu schweben scheint. Auf der Suche nach einer Rückkehr zu einer gewissen Schlichtheit umgibt sich Björk mit rund 50 ganz in Weiß gekleideten Chorsängerinnen und Chorsängern sowie ihrem treuen Bergur Þórisson, der eine kleine Pfeifenorgel bedient. Im Zusammenspiel mit Keyboards und elektronischen Bearbeitungen verleiht diese dem Album die Atmosphäre einer verzauberten Berghütte – ein Tor zu einer reduzierten Version der Björk der 2000er Jahre. <br /><br />Zu hören sind mehrere Stücke aus <em>Medúlla</em> (2004), darunter <em>Who Is It</em>, <em>Mouth’s Cradle</em> und <em>Where Is the Line</em>, eine ungewöhnliche Mischung aus Death Metal und Techno. <em>Cosmogony</em> wird zu einer Art Cold Gospel, während die Orgel auf <em>Unravel</em> oder <em>Vertebrae by Vertebrae</em> wahre Wunder wirkt. Und als wolle sie noch einen draufsetzen, schließt Björk mit einem weiteren himmlischen Song, <em>New World</em>, der den Abspann von <em>Dancer in the Dark</em> von Lars von Trier begleitet. © Smaël Bouaici/Qobuz</p>",
+    "description_language": "de",
+    "displayable": true,
+    "downloadable": true,
+    "duration": 2654,
+    "genre": {
+      "color": "#0070ef",
+      "id": 113,
+      "name": "Alternativ und Indie",
+      "path": [
+        112,
+        119,
+        113
+      ],
+      "slug": "alternatif-et-inde"
+    },
+    "genres_list": [
+      "Pop/Rock",
+      "Pop/Rock→Rock",
+      "Pop/Rock→Rock→Alternatif et Indé"
+    ],
+    "goodies": [],
+    "hires": true,
+    "hires_streamable": true,
+    "id": "fk0xvf90l8lan",
+    "image": {
+      "back": null,
+      "large": "https://static.qobuz.com/images/covers/an/8l/fk0xvf90l8lan_600.jpg",
+      "small": "https://static.qobuz.com/images/covers/an/8l/fk0xvf90l8lan_230.jpg",
+      "thumbnail": "https://static.qobuz.com/images/covers/an/8l/fk0xvf90l8lan_50.jpg"
+    },
+    "is_official": true,
+    "label": {
+      "albums_count": 1558,
+      "id": 3517242,
+      "name": "One Little Independent Records",
+      "slug": "one-little-independent-records-2",
+      "supplier_id": 41
+    },
+    "maximum_bit_depth": 24,
+    "maximum_channel_count": 2,
+    "maximum_sampling_rate": 96,
+    "maximum_technical_specifications": "24 bits / 96.0 kHz - Stereo",
+    "media_count": 1,
+    "parental_warning": false,
+    "period": null,
+    "popularity": 0,
+    "previewable": true,
+    "product_sales_factors_monthly": 0,
+    "product_sales_factors_weekly": 0,
+    "product_sales_factors_yearly": 0,
+    "product_type": "album",
+    "product_url": "/fr-fr/album/bjork-orkestral-with-the-hamrahli-choir-bjork-and-the-hamrahli-choir/fk0xvf90l8lan",
+    "purchasable": true,
+    "purchasable_at": 1795561200,
+    "qobuz_id": 457391677,
+    "recording_information": "",
+    "relative_url": "/album/bjork-orkestral-with-the-hamrahli-choir-bjork-and-the-hamrahli-choir/fk0xvf90l8lan",
+    "release_date_download": "2026-11-27",
+    "release_date_original": "2026-11-27",
+    "release_date_stream": "2026-11-27",
+    "release_tags": [
+      "live"
+    ],
+    "release_type": "album",
+    "released_at": 1795734000,
+    "sampleable": true,
+    "slug": "bjork-orkestral-with-the-hamrahli-choir-bjork-and-the-hamrahli-choir",
+    "streamable": true,
+    "streamable_at": 1795561200,
+    "subtitle": "Björk and THE HAMRAHLÍÐ CHOIR",
+    "title": "Björk Orkestral with the Hamrahlíð Choir",
+    "tracks_count": 11,
+    "upc": "5016958110734",
+    "url": "https://www.qobuz.com/fr-fr/album/bjork-orkestral-with-the-hamrahli-choir-bjork-and-the-hamrahli-choir/fk0xvf90l8lan",
+    "version": "Live at Harpa Hall, Reykjavík"
+  },
+  "articles": [],
+  "audio_info": {
+    "replaygain_track_gain": -1.59,
+    "replaygain_track_peak": 0.955257
+  },
+  "composer": {
+    "id": 1186226,
+    "name": "Björk Guðmundsdóttir"
+  },
+  "copyright": "2026 One Little Independent Records",
+  "created_at": 1791298994,
+  "displayable": true,
+  "downloadable": true,
+  "duration": 114,
+  "has_lyrics": true,
+  "hires": true,
+  "hires_streamable": true,
+  "id": 457391678,
+  "indexed_at": 1795738336,
+  "isrc": "GBBTF2600081",
+  "maximum_bit_depth": 24,
+  "maximum_channel_count": 2,
+  "maximum_sampling_rate": 96,
+  "media_number": 1,
+  "parental_warning": false,
+  "performer": {
+    "id": 27940,
+    "name": "Björk"
+  },
+  "performers": "Bjork, MainArtist - The Hamrahlíð Choir, MainArtist - Björk Guðmundsdóttir, CreativeDirector, Mixer, Composer, Lyricist, Arranger - Bergur Thorisson, MusicalDirector, Mixer - Marta salogni, Mixer - Heba Kadry, MasteringEngineer - Jacob Clements, AssistantMasteringEngineer - Þorgerður Ingólfsdóttir, Conductor - Hamrahlíðarkórinn, Choir - Kobalt Music Publishing LTD, MusicPublisher",
+  "previewable": true,
+  "purchasable": true,
+  "purchasable_at": 1795734000,
+  "release_date_download": "2026-11-27",
+  "release_date_original": "2026-11-27",
+  "release_date_purchase": "2026-11-27",
+  "release_date_stream": "2026-11-27",
+  "sampleable": true,
+  "streamable": true,
+  "streamable_at": 1795734000,
+  "title": "Show Me Forgiveness",
+  "track_number": 1,
+  "version": "Live at Harpa Hall",
+  "work": null
+}
