@@ -195,6 +195,13 @@ impl Sessions {
                     tracing::warn!("the saved Qobuz session was refused: a sign-in is needed");
                     return Restored::Refused;
                 }
+                SessionCheck::Blocked => {
+                    // Not the token's fault: it stays, and is tried again like in an outage
+                    tracing::warn!(
+                        "Qobuz refuses the requests of this network: the saved session is kept"
+                    );
+                    return Restored::Unreachable;
+                }
                 SessionCheck::Unreachable => {
                     tracing::debug!(
                         attempt,

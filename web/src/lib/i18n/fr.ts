@@ -585,6 +585,7 @@ export const fr: Record<Key, Message> = {
 	'check.valid': 'Valide',
 	'check.rejected': 'Refusée par Qobuz : reconnectez-vous',
 	'check.unreachable': 'Qobuz est injoignable',
+	'check.blocked': 'Qobuz refuse ce réseau (un VPN ou un serveur) : la session est conservée',
 	'check.not_signed_in': 'Non connecté',
 	'check.accepted': 'Acceptés par Qobuz',
 	'check.refused': 'Refusés par Qobuz',

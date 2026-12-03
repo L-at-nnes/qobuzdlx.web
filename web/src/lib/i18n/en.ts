@@ -569,6 +569,7 @@ export const en = {
 	'check.valid': 'Valid',
 	'check.rejected': 'Refused by Qobuz: sign in again',
 	'check.unreachable': 'Qobuz could not be reached',
+	'check.blocked': 'Qobuz refuses this network (a VPN or a server): the session is kept',
 	'check.not_signed_in': 'Not signed in',
 	'check.accepted': 'Accepted by Qobuz',
 	'check.refused': 'Refused by Qobuz',

@@ -266,9 +266,25 @@ async fn a_network_the_edge_refuses_does_not_sign_anyone_out() {
 }
 
 #[tokio::test]
-async fn a_403_of_the_api_itself_still_forgets_the_session() {
+async fn a_403_of_the_api_keeps_the_session_because_only_a_401_says_the_token_is_bad() {
     let (server, directory) = with_a_saved_session().await;
     server.on("/api/user/get", |_| Reply::error(403, "Forbidden"));
+
+    let restored = sessions(&server, &directory)
+        .restore(2, Duration::ZERO)
+        .await;
+
+    assert_eq!(restored, Restored::Unreachable);
+    assert!(
+        saved(&directory).exists(),
+        "a 403 is about the network, a refused token is a 401"
+    );
+}
+
+#[tokio::test]
+async fn a_401_still_forgets_the_session() {
+    let (server, directory) = with_a_saved_session().await;
+    server.on("/api/user/get", |_| Reply::error(401, "expired"));
 
     let restored = sessions(&server, &directory)
         .restore(2, Duration::ZERO)

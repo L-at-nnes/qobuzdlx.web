@@ -483,7 +483,7 @@ async fn a_token_sign_in_checks_the_token_first() {
 }
 
 #[tokio::test]
-async fn a_saved_session_is_valid_rejected_or_unreachable() {
+async fn a_saved_session_is_valid_rejected_blocked_or_unreachable() {
     let server = FakeServer::start().await;
     let client = server.client();
 
@@ -496,6 +496,20 @@ async fn a_saved_session_is_valid_rejected_or_unreachable() {
     assert_eq!(
         client.verify_session(&session()).await,
         SessionCheck::Rejected
+    );
+
+    // A 403, of the API or of the edge in front of it, says nothing about the token
+    server.on("/api/user/get", |_| Reply::error(403, "Forbidden"));
+    assert_eq!(
+        client.verify_session(&session()).await,
+        SessionCheck::Blocked
+    );
+    server.on("/api/user/get", |_| {
+        Reply::text("<html>Access Denied</html>").with_status(403)
+    });
+    assert_eq!(
+        client.verify_session(&session()).await,
+        SessionCheck::Blocked
     );
 
     server.on("/api/user/get", |_| Reply::error(500, "boom"));

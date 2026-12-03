@@ -17,8 +17,11 @@ const VERIFY_TIMEOUT: Duration = Duration::from_secs(10);
 pub enum SessionCheck {
     /// Qobuz accepts the token.
     Valid(Account),
-    /// Qobuz refuses the token: it expired or was revoked.
+    /// Qobuz refuses the token: it expired or was revoked. Only a 401 says that.
     Rejected,
+    /// Qobuz refuses the network (a VPN, a server), whatever the token. The session is kept: a 403
+    /// is about where the request comes from, and an expired token is a 401.
+    Blocked,
     /// Qobuz could not be asked (network down, timeout, an address its edge refuses). Says nothing
     /// about the token: it should be kept rather than signing the user out at every hiccup.
     Unreachable,
@@ -69,13 +72,13 @@ impl Client {
 
         match tokio::time::timeout(VERIFY_TIMEOUT, check).await {
             Ok(Ok(user)) => SessionCheck::Valid(Account::from(&user)),
-            Ok(Err(error))
-                if matches!(
-                    error.status(),
-                    Some(StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)
-                ) =>
-            {
+            Ok(Err(error)) if error.status() == Some(StatusCode::UNAUTHORIZED) => {
                 SessionCheck::Rejected
+            }
+            Ok(Err(error))
+                if error.is_blocked() || error.status() == Some(StatusCode::FORBIDDEN) =>
+            {
+                SessionCheck::Blocked
             }
             Ok(Err(_)) | Err(_) => SessionCheck::Unreachable,
         }

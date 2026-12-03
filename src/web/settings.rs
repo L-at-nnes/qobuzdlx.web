@@ -185,6 +185,7 @@ async fn session_checks(state: &AppState) -> (Verdict, Verdict) {
     let session_verdict = match state.client.verify_session(&session).await {
         SessionCheck::Valid(account) => Verdict::ok("session", "valid", account.display_name),
         SessionCheck::Rejected => Verdict::error("session", "rejected", None),
+        SessionCheck::Blocked => Verdict::error("session", "blocked", None),
         SessionCheck::Unreachable => Verdict::error("session", "unreachable", None),
     };
     let credentials_verdict = match state.client.app_credentials_are_valid(&session.app).await {
