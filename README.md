@@ -314,7 +314,12 @@ While the VPN is on, the page tells you whether it is connected, the server, the
   <img src="docs/screenshots/vpn-none-light.png" alt="The VPN section greyed out, with the command that starts gluetun, when no gluetun is running" width="880">
 </p>
 
-- **Qobuz refuses the addresses of many VPN servers**, and some others simply do not answer. Qobuz is tested as soon as the VPN is connected, and again after each *Change IP*. When Qobuz turns the address away the band says so and offers another server, and a queue that stops on a block says it is the VPN that is refused instead of leaving you to guess. Nothing fails and what is waiting is kept. The servers of one provider are not all alike: if the exits of a country are mostly refused, try a city with `SERVER_CITIES`.
+<p align="center">
+  <img src="docs/screenshots/vpn-searching-dark.png" alt="The band says it is looking for an address Qobuz accepts: try 7 of 100" width="880">
+</p>
+
+- **Qobuz refuses the addresses of many VPN servers**, and some others simply do not answer. Qobuz is tested as soon as the VPN is connected, and again after each *Change IP*. When Qobuz turns the address away the band says so, and a queue that stops on a block says it is the VPN that is refused instead of leaving you to guess. Nothing fails and what is waiting is kept. The servers of one provider are not all alike: if the exits of a country are mostly refused, try a city with `SERVER_CITIES`.
+- **The server changes by itself until Qobuz accepts the address.** On by default, with its own switch under *Use the VPN*. When the test of Qobuz fails, the application asks `gluetun` for another server, waits, tests again, and goes on until Qobuz answers: at most 100 changes, with a pause before each that grows from 8 seconds to a minute (and a few seconds more by chance), so it is never a burst. The band says which try it is on. Switching the VPN off, switching this option off or pressing *Change IP* stops it; if the 100 are used up it stops and says so, and *Change IP* starts a new search.
 - **It never falls back to your own address.** With the VPN on, a tunnel that is down makes the requests fail and wait; they do not go out directly. Only switching the VPN off sends them directly.
 - **Without `gluetun`** the section is grey and shows the command above. A VPN that was on stays shown, with a switch to turn it off, if `gluetun` goes away.
 - **The control server stays inside the Compose network.** Nothing is published on the host. `gluetun/auth.toml` lets the other containers of the project read the state of the VPN and restart it, and nothing else.
@@ -431,7 +436,7 @@ Only the first hundred waiting items and the last twenty finished ones are asked
 
 1. Start the server on another port than the usual one, with throwaway folders: `CONFIG_PATH=/tmp/demo/config DOWNLOADS_PATH=/tmp/demo/music BIND=127.0.0.1:8091 cargo run`.
 2. Start the interface in development, in `web/`: `npm run dev`.
-3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected, `scene=vpn_blocked` connected to an address Qobuz refuses and `scene=vpn_none` the grey section of an installation without `gluetun`.
+3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected, `scene=vpn_blocked` connected to an address Qobuz refuses, `scene=vpn_searching` looking for another one and `scene=vpn_none` the grey section of an installation without `gluetun`.
 
 ## Extensions
 

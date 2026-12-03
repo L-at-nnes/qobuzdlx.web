@@ -5,8 +5,9 @@
 // below, and forwards everything else (the settings, the import) to the real server.
 //
 // The scene is read from the address of the page: /downloads?scene=break. It is one of queue
-// (the default), short, break, rate_limited, paused or empty; vpn and vpn_blocked show the VPN
-// connected, or connected to an address Qobuz refuses, and vpn_none an installation with no gluetun. Nothing here talks to Qobuz.
+// (the default), short, break, rate_limited, paused or empty; vpn, vpn_blocked and vpn_searching
+// show the VPN connected, connected to an address Qobuz refuses, and looking for another; vpn_none
+// is an installation with no gluetun. Nothing here talks to Qobuz.
 
 async (page) => {
 	const ALBUMS = [
