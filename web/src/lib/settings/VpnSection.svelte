@@ -17,11 +17,16 @@
 	const inactive = $derived(!status.available && !status.enabled);
 
 	let enabled = $state(vpn.status.enabled);
+	let auto = $state(vpn.status.auto.enabled);
 
 	// What the server says is the truth: the switch follows it
 	$effect(() => {
 		const actual = status.enabled;
-		if (vpn.busy === null) enabled = actual;
+		const wanted = status.auto.enabled;
+		if (vpn.busy === null) {
+			enabled = actual;
+			auto = wanted;
+		}
 	});
 
 	async function toggle(next: boolean) {
@@ -30,6 +35,14 @@
 		} catch {
 			toast.error(t('vpn.failed'));
 			enabled = status.enabled;
+		}
+	}
+
+	async function toggleAuto(next: boolean) {
+		try {
+			await vpn.run('switch', () => api.vpnAuto(next));
+		} catch {
+			toast.error(t('vpn.failed'));
 		}
 	}
 
@@ -61,6 +74,16 @@
 		/>
 	</div>
 
+	<div class="zone" class:inactive>
+		<Switch
+			bind:checked={auto}
+			label={t('vpn.auto')}
+			hint={t('vpn.auto.hint', { max: status.auto.max })}
+			disabled={inactive || vpn.busy !== null}
+			onchange={toggleAuto}
+		/>
+	</div>
+
 	{#if !status.available}
 		<div class="setup" role="note">
 			<p class="headline">
@@ -76,10 +99,11 @@
 	{#if status.enabled}
 		<div class="state {kind ?? ''}" role="status">
 			<p class="headline">
-				<Icon name={kind === 'connected' ? 'shield' : kind === 'connecting' ? 'loader' : 'warning'} size={18} />
+				<Icon name={kind === 'connected' ? 'shield' : kind === 'connecting' || kind === 'searching' ? 'loader' : 'warning'} size={18} />
 				<strong>
 					{#if kind === 'connected'}{t('vpn.state.connected')}
 					{:else if kind === 'connecting'}{t('vpn.state.connecting')}
+					{:else if kind === 'searching'}{t('vpn.state.searching')}
 					{:else if kind === 'blocked'}{t('vpn.state.blocked')}
 					{:else}{t('vpn.state.failed')}{/if}
 				</strong>
@@ -88,8 +112,20 @@
 			{#if status.failure && kind === 'failed'}
 				<p class="meta">{t(`vpn.failure.${status.failure}` as 'vpn.failure.stopped')}</p>
 			{/if}
+			{#if kind === 'searching'}
+				<p class="meta">
+					{t('vpn.searching.explain', {
+						attempt: Math.max(1, status.auto.attempts),
+						max: status.auto.max
+					})}
+				</p>
+			{/if}
 			{#if kind === 'blocked'}
-				<p class="meta">{t('vpn.blocked.explain')}</p>
+				<p class="meta">
+					{status.auto.gave_up
+						? t('vpn.gaveup.explain', { max: status.auto.max })
+						: t('vpn.blocked.explain')}
+				</p>
 			{/if}
 
 			{#if status.server || exit || status.qobuz}
@@ -176,7 +212,8 @@
 		background: var(--success-wash);
 	}
 
-	.state.connecting {
+	.state.connecting,
+	.state.searching {
 		background: var(--accent-wash);
 	}
 

@@ -11,6 +11,7 @@ function status(change: Partial<VpnStatus>): VpnStatus {
 		server: 'node-1.example.net',
 		exit: null,
 		qobuz: null,
+		auto: { enabled: true, searching: false, attempts: 0, max: 100, gave_up: false },
 		...change
 	};
 }
@@ -29,6 +30,23 @@ describe('the band of the VPN', () => {
 		expect(bannerKind(status({ phase: 'connected' }))).toBe('connected');
 		expect(bannerKind(status({ phase: 'failed', failure: 'unreachable' }))).toBe('failed');
 		expect(bannerKind(status({ phase: 'failed', failure: 'stopped' }))).toBe('failed');
+	});
+
+	it('says it is looking for an address Qobuz accepts, while it does', () => {
+		const looking = status({
+			qobuz: { verdict: 'blocked', age_seconds: 3 },
+			auto: { enabled: true, searching: true, attempts: 3, max: 100, gave_up: false }
+		});
+		expect(bannerKind(looking)).toBe('searching');
+		expect(bannerKind({ ...looking, phase: 'connecting' })).toBe('searching');
+	});
+
+	it('goes back to saying the address is refused once it gave up', () => {
+		const gaveUp = status({
+			qobuz: { verdict: 'blocked', age_seconds: 3 },
+			auto: { enabled: true, searching: false, attempts: 100, max: 100, gave_up: true }
+		});
+		expect(bannerKind(gaveUp)).toBe('blocked');
 	});
 
 	it('says Qobuz refuses the address when the test of Qobuz was turned away', () => {

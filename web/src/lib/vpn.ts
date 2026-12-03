@@ -1,10 +1,12 @@
 import type { VpnExit, VpnStatus } from './types';
 
 /** What the band at the top of the page says about the VPN. `null`: nothing, the VPN is off. */
-export type BannerKind = 'connected' | 'connecting' | 'failed' | 'blocked';
+export type BannerKind = 'connected' | 'connecting' | 'searching' | 'failed' | 'blocked';
 
 export function bannerKind(status: VpnStatus): BannerKind | null {
 	if (!status.enabled) return null;
+	// Looking for an address Qobuz accepts: that is what is going on, whatever the tunnel is doing
+	if (status.auto.searching) return 'searching';
 	if (status.phase === 'connecting') return 'connecting';
 	if (status.phase === 'failed' || status.phase === 'off') return 'failed';
 	// Connected, but Qobuz turned the test away: the address of this server is refused

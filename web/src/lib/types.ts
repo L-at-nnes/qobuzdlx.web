@@ -217,6 +217,17 @@ export interface VpnStatus {
 	exit: VpnExit | null;
 	/** What Qobuz answered the last time it was asked through the VPN. */
 	qobuz: { verdict: VpnVerdict; age_seconds: number } | null;
+	/** The server changed by itself until Qobuz accepts its address. */
+	auto: {
+		/** The user wants it (on until they switch it off). */
+		enabled: boolean;
+		/** It is looking for an address Qobuz accepts. */
+		searching: boolean;
+		attempts: number;
+		max: number;
+		/** It changed the server `max` times and Qobuz still refuses: it stopped. */
+		gave_up: boolean;
+	};
 }
 
 export interface Enqueued {

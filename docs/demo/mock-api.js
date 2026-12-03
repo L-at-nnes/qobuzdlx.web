@@ -363,9 +363,9 @@ async (page) => {
 	// What gluetun would say, with documentation addresses (RFC 5737, RFC 6996)
 	const vpnStatus = (scene) => {
 		if (scene === 'vpn_none') {
-			return { available: false, enabled: false, phase: 'off', failure: null, server: null, exit: null, qobuz: null };
+			return { available: false, enabled: false, phase: 'off', failure: null, server: null, exit: null, qobuz: null, auto: { enabled: true, searching: false, attempts: 0, max: 100, gave_up: false } };
 		}
-		const blocked = scene === 'vpn_blocked';
+		const blocked = scene === 'vpn_blocked' || scene === 'vpn_searching';
 		return {
 			available: true,
 			enabled: true,
@@ -373,7 +373,8 @@ async (page) => {
 			failure: null,
 			server: 'node-fr-12.example.net',
 			exit: { ip: '203.0.113.42', country: 'France', region: 'Île-de-France', city: 'Paris', network: 'AS64500 Example Network' },
-			qobuz: { verdict: blocked ? 'blocked' : 'reachable', age_seconds: 120 }
+			qobuz: { verdict: blocked ? 'blocked' : 'reachable', age_seconds: 120 },
+			auto: { enabled: true, searching: scene === 'vpn_searching', attempts: scene === 'vpn_searching' ? 7 : 0, max: 100, gave_up: false }
 		};
 	};
 

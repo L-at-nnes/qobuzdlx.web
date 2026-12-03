@@ -32,7 +32,7 @@
 {#if kind}
 	<div class="band {kind}" role={kind === 'connected' ? 'status' : 'alert'} bind:offsetHeight={height}>
 		<div class="inner">
-			<Icon name={kind === 'connected' ? 'shield' : kind === 'connecting' ? 'loader' : 'warning'} size={17} />
+			<Icon name={kind === 'connected' ? 'shield' : kind === 'connecting' || kind === 'searching' ? 'loader' : 'warning'} size={17} />
 			<span class="words">
 				{#if kind === 'connected'}
 					<strong>{t('vpn.band.connected')}</strong>
@@ -42,6 +42,15 @@
 					{/if}
 				{:else if kind === 'connecting'}
 					<strong>{t('vpn.band.connecting')}</strong>
+				{:else if kind === 'searching'}
+					<strong>
+						{t('vpn.band.searching', {
+							attempt: Math.max(1, vpn.status.auto.attempts),
+							max: vpn.status.auto.max
+						})}
+					</strong>
+				{:else if kind === 'blocked' && vpn.status.auto.gave_up}
+					<strong>{t('vpn.band.gaveup', { max: vpn.status.auto.max })}</strong>
 				{:else if kind === 'blocked'}
 					<strong>{t('vpn.band.blocked', { ip: exit?.ip ?? '' })}</strong>
 				{:else}
@@ -58,7 +67,7 @@
 						{t('vpn.retry')}
 					</Button>
 				{/if}
-				{#if kind !== 'connected' && kind !== 'connecting'}
+				{#if kind !== 'connected' && kind !== 'connecting' && kind !== 'searching'}
 					<Button size="sm" variant="ghost" href="/settings#vpn">{t('nav.settings')}</Button>
 				{/if}
 			</span>
@@ -109,7 +118,8 @@
 		color: var(--success);
 	}
 
-	.connecting {
+	.connecting,
+	.searching {
 		background: var(--accent-wash);
 	}
 

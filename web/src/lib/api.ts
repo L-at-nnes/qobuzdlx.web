@@ -157,6 +157,8 @@ export const api = {
 	/** Asks gluetun, and says what it answered. */
 	vpn: () => get<VpnStatus>('/api/vpn'),
 	vpnSwitch: (enabled: boolean) => put<VpnStatus>('/api/vpn', { enabled }),
+	/** Changes the server by itself, until Qobuz accepts its address, or stops doing it. */
+	vpnAuto: (enabled: boolean) => put<VpnStatus>('/api/vpn/auto', { enabled }),
 	/** Asks gluetun for another server. The answer comes at once, saying it is connecting. */
 	vpnChange: () => post<VpnStatus>('/api/vpn/change'),
 	/** Asks Qobuz through the VPN and keeps the answer. */

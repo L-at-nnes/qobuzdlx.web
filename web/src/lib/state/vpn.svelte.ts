@@ -13,7 +13,8 @@ const off: VpnStatus = {
 	failure: null,
 	server: null,
 	exit: null,
-	qobuz: null
+	qobuz: null,
+	auto: { enabled: true, searching: false, attempts: 0, max: 100, gave_up: false }
 };
 
 class VpnState {

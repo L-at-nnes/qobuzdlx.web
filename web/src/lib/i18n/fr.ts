@@ -599,6 +599,13 @@ export const fr: Record<Key, Message> = {
 	'vpn.unavailable.text':
 		"Le VPN a besoin d'un conteneur gluetun à côté de l'application. Avec Docker Compose, mettez votre clé WireGuard dans .env, puis lancez le fichier qui a les deux :",
 	'vpn.unavailable.docs': 'Les étapes sont dans le README, à « Using a VPN ».',
+	'vpn.auto': "Changer d'IP tout seul jusqu'à ce que Qobuz accepte",
+	'vpn.auto.hint': "Quand Qobuz refuse l'adresse, demande un autre serveur à gluetun, un peu plus tard à chaque fois, {max} fois au plus.",
+	'vpn.band.searching': "Recherche d'une adresse que Qobuz accepte : essai {attempt} sur {max}",
+	'vpn.band.gaveup': "Qobuz a refusé {max} adresses de suite. Changez de ville ou de fournisseur.",
+	'vpn.state.searching': "Recherche d'une adresse que Qobuz accepte",
+	'vpn.searching.explain': "Qobuz refuse l'adresse, un autre serveur est donc essayé (essai {attempt} sur {max}). Chaque essai attend un peu plus longtemps que le précédent.",
+	'vpn.gaveup.explain': "Qobuz a refusé les {max} adresses essayées et la recherche s'est arrêtée. Choisissez une autre ville (SERVER_CITIES) ou un autre fournisseur dans les réglages de gluetun, ou appuyez sur Changer d'IP pour réessayer.",
 	'vpn.band.connected': 'VPN connecté',
 	'vpn.band.connecting': 'VPN : connexion en cours',
 	'vpn.band.failed': "VPN non connecté. Les requêtes attendent qu'il le soit.",
