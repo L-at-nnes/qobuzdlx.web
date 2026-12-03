@@ -316,6 +316,7 @@ impl Client {
             StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED
         ) {
             let params = [
+                ("app_id", app_id.to_owned()),
                 ("email", email.to_owned()),
                 ("password", password.to_owned()),
             ];
@@ -405,14 +406,16 @@ impl Client {
             Auth::App { app_id } => (app_id, None),
             Auth::User { app_id, token } => (app_id, Some(token)),
         };
-        // One `query` call only: a second one replaces the first
+        // One `query` call only: a second one replaces the first. The parameters go in alphabetical
+        // order, so that the same request is always the same address
         let mut query: Vec<(&str, &str)> = params
             .iter()
             .map(|(name, value)| (*name, value.as_str()))
             .collect();
-        query.push(("app_id", app_id));
+        query.sort_by_key(|(name, _)| *name);
 
-        // Identification goes in the headers and in the query, as the web player does it
+        // Identification goes in the headers only, as the web player sends it: a token in an
+        // address ends up in the logs of everything on the way
         let request = profile::apply(self.inner.http.get(url), Kind::Api)
             .timeout(REQUEST_TIMEOUT)
             .query(&query)

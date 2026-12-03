@@ -91,7 +91,6 @@ impl Client {
             ("track_id", track_id.to_string()),
             ("format_id", format_id.to_string()),
             ("intent", "stream".to_owned()),
-            ("user_auth_token", session.user_auth_token.clone()),
         ];
 
         let auth = Auth::User {

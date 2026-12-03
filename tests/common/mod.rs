@@ -19,6 +19,8 @@ use tokio::net::TcpListener;
 pub struct Call {
     pub path: String,
     pub query: HashMap<String, String>,
+    /// The query string as it came, in its order.
+    pub raw_query: String,
     pub headers: HeaderMap,
     pub method: axum::http::Method,
     pub body: Vec<u8>,
@@ -212,9 +214,11 @@ async fn respond(State(shared): State<Arc<Shared>>, request: Request) -> Respons
                 .collect()
         })
         .unwrap_or_default();
+    let raw_query = request.uri().query().unwrap_or_default().to_owned();
     let call = Call {
         path: path.clone(),
         query,
+        raw_query,
         headers: request.headers().clone(),
         method: request.method().clone(),
         body: to_bytes(request.into_body(), 64 * 1024)

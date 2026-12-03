@@ -43,7 +43,9 @@ async fn a_signed_in_call_carries_the_app_and_the_token_in_headers_and_query() {
     assert_eq!(track.title, "Song");
     let call = &server.calls_to("/api/track/get")[0];
     assert_eq!(call.param("track_id"), "7");
-    assert_eq!(call.param("app_id"), "1234");
+    // The app and the token go in the headers, as the web player sends them, not in the address
+    assert_eq!(call.param("app_id"), "");
+    assert_eq!(call.param("user_auth_token"), "");
     assert_eq!(
         call.headers["user-agent"],
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
@@ -236,7 +238,21 @@ async fn a_file_url_request_is_signed_with_the_app_secret() {
         qobuzdlx::qobuz::sign_file_url(197_432_204, 27, timestamp, "the-secret")
     );
     assert_eq!(call.param("intent"), "stream");
-    assert_eq!(call.param("user_auth_token"), "user-token");
+    assert_eq!(
+        call.param("user_auth_token"),
+        "",
+        "the token is in a header, not in the address"
+    );
+    assert_eq!(call.headers["x-user-auth-token"], "user-token");
+    // In alphabetical order, so that the same request is always the same address
+    let names: Vec<&str> = call
+        .raw_query
+        .split('&')
+        .map(|pair| pair.split('=').next().unwrap())
+        .collect();
+    let mut sorted = names.clone();
+    sorted.sort_unstable();
+    assert_eq!(names, sorted, "{}", call.raw_query);
 }
 
 #[tokio::test]
@@ -576,7 +592,7 @@ async fn the_app_pair_is_found_in_the_bundle_and_proven_against_the_api() {
     server.on("/api/track/getFileUrl", move |call| {
         let timestamp: u64 = call.param("request_ts").parse().unwrap();
         let expected = qobuzdlx::qobuz::sign_file_url(197_432_204, 5, timestamp, secret);
-        if call.param("app_id") == "555000111" && call.param("request_sig") == expected {
+        if call.headers["x-app-id"] == "555000111" && call.param("request_sig") == expected {
             Reply::json(json!({ "url": "https://cdn/preview", "sample": true }))
         } else {
             Reply::error(401, "bad signature")
@@ -604,7 +620,7 @@ async fn the_known_pairs_are_the_last_resort() {
     let server = FakeServer::start().await;
     // No login page, so the bundle cannot be read; the API only accepts the second known pair
     server.on("/api/track/getFileUrl", |call| {
-        if call.param("app_id") == "798273057" {
+        if call.headers["x-app-id"] == "798273057" {
             Reply::json(json!({ "url": "x" }))
         } else {
             Reply::error(401, "no")
