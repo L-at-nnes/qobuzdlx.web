@@ -664,7 +664,7 @@ impl Default for RateLimit {
             break_after_megabytes: 1500,
             break_length: Delay::new(300_000, 600_000),
             cooldown_ms: 300_000,
-            max_speed_mb: 4,
+            max_speed_mb: 5,
             daily_limit_gb: 25,
             tracks_per_hour: 60,
             ultra_patient: false,
@@ -703,7 +703,7 @@ mod tests {
 
     #[test]
     fn the_speed_is_limited_by_default_and_the_limit_is_in_megabytes() {
-        assert_eq!(RateLimit::default().max_speed(), 4_000_000);
+        assert_eq!(RateLimit::default().max_speed(), 5_000_000);
         assert_eq!(RateLimit::off().max_speed(), 0);
         assert_eq!(RateLimit::default().daily_limit(), 25_000_000_000);
         assert_eq!(RateLimit::off().daily_limit(), 0);
@@ -845,7 +845,7 @@ mod tests {
         // What the file said is kept, what it did not hold is the default
         assert_eq!(settings.rate_limit.cooldown_ms, 90_000);
         assert_eq!(settings.rate_limit.break_after_albums, 4);
-        assert_eq!(settings.rate_limit.max_speed_mb, 4);
+        assert_eq!(settings.rate_limit.max_speed_mb, 5);
         assert_eq!(settings.rate_limit.daily_limit_gb, 25);
         assert_eq!(settings.rate_limit.tracks_per_hour, 60);
         assert!(!settings.rate_limit.ultra_patient);
