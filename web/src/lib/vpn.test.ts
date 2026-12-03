@@ -4,13 +4,12 @@ import { bannerKind, place } from './vpn';
 
 function status(change: Partial<VpnStatus>): VpnStatus {
 	return {
+		available: true,
 		enabled: true,
 		phase: 'connected',
 		failure: null,
-		server: { id: 'a', name: 'Zurich', endpoint: '203.0.113.7:51820' },
+		server: 'node-1.example.net',
 		exit: null,
-		handshake_age_seconds: 4,
-		connected_seconds: 60,
 		qobuz: null,
 		...change
 	};
@@ -21,10 +20,15 @@ describe('the band of the VPN', () => {
 		expect(bannerKind(status({ enabled: false, phase: 'off' }))).toBeNull();
 	});
 
+	it('is not there either when there is no gluetun and the VPN was never on', () => {
+		expect(bannerKind(status({ available: false, enabled: false, phase: 'off', server: null }))).toBeNull();
+	});
+
 	it('says it is connecting, connected, or failed', () => {
 		expect(bannerKind(status({ phase: 'connecting' }))).toBe('connecting');
 		expect(bannerKind(status({ phase: 'connected' }))).toBe('connected');
-		expect(bannerKind(status({ phase: 'failed', failure: 'handshake' }))).toBe('failed');
+		expect(bannerKind(status({ phase: 'failed', failure: 'unreachable' }))).toBe('failed');
+		expect(bannerKind(status({ phase: 'failed', failure: 'stopped' }))).toBe('failed');
 	});
 
 	it('says Qobuz refuses the address when the test of Qobuz was turned away', () => {
@@ -35,15 +39,20 @@ describe('the band of the VPN', () => {
 });
 
 describe('the place of the exit', () => {
-	const exit = { ip: '203.0.113.9', country: 'CH', region: 'Zurich', city: 'Zurich', network: null };
+	const named = { ip: '203.0.113.9', country: 'France', region: 'Provence', city: 'Marseille', network: null };
 
-	it('names the country in the language of the page', () => {
-		expect(place(exit, 'en')).toBe('Zurich, Switzerland');
-		expect(place(exit, 'fr')).toBe('Zurich, Suisse');
+	it('keeps the name of the country gluetun gives', () => {
+		expect(place(named, 'en')).toBe('Marseille, France');
+	});
+
+	it('says a country code in the language of the page', () => {
+		const coded = { ...named, country: 'CH', city: 'Zurich' };
+		expect(place(coded, 'en')).toBe('Zurich, Switzerland');
+		expect(place(coded, 'fr')).toBe('Zurich, Suisse');
 	});
 
 	it('keeps what is known when something is missing', () => {
-		expect(place({ ...exit, city: null }, 'en')).toBe('Switzerland');
-		expect(place({ ...exit, city: null, country: null }, 'en')).toBe('');
+		expect(place({ ...named, city: null }, 'en')).toBe('France');
+		expect(place({ ...named, city: null, country: null }, 'en')).toBe('');
 	});
 });

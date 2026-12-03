@@ -11,10 +11,13 @@ export function bannerKind(status: VpnStatus): BannerKind | null {
 	return status.qobuz?.verdict === 'blocked' ? 'blocked' : 'connected';
 }
 
-/** "Zurich, Switzerland": the country code of the lookup, said in the language of the page. */
+/**
+ * "Zurich, Switzerland". gluetun gives the name of the country; a two letter code is said in the
+ * language of the page.
+ */
 export function place(exit: VpnExit, language: string): string {
 	let country = exit.country;
-	if (country) {
+	if (country && /^[A-Za-z]{2}$/.test(country)) {
 		try {
 			country = new Intl.DisplayNames([language], { type: 'region' }).of(country) ?? country;
 		} catch {
