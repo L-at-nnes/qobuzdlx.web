@@ -470,7 +470,13 @@ fn excerpt(body: &str) -> String {
 /// `Retry-After` in seconds when Qobuz gives one, otherwise 1 s, 2 s, 4 s... Never more than the
 /// policy's maximum.
 fn retry_after(response: &Response) -> Option<Duration> {
-    let value = response.headers().get(RETRY_AFTER)?.to_str().ok()?.trim();
+    retry_after_of(response.headers())
+}
+
+/// What a `Retry-After` header asks for, in seconds or as a date. Qobuz and its CDN both use it.
+#[must_use]
+pub fn retry_after_of(headers: &wreq::header::HeaderMap) -> Option<Duration> {
+    let value = headers.get(RETRY_AFTER)?.to_str().ok()?.trim();
     if let Ok(seconds) = value.parse::<u32>() {
         return Some(Duration::from_secs(u64::from(seconds)));
     }

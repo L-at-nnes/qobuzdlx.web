@@ -18,6 +18,7 @@ use super::log::LogEvent;
 use super::progress::ProgressScope;
 use super::report::{Outcome, Reporter, StepTrack};
 use super::track::{Context, Environment, TrackError};
+use super::transfer::Error as TransferError;
 use crate::extensions::TrackSaved;
 use crate::naming::Namer;
 use crate::qobuz::{self, Album, Playlist, Subscription, Track};
@@ -102,6 +103,12 @@ impl From<TrackError> for JobError {
             TrackError::Api(api) if api.is_rate_limited() => Self::RateLimited(api.retry_after()),
             TrackError::Api(api) if api.is_blocked() => Self::Blocked(api.to_string()),
             TrackError::Api(api) if api.is_unreachable() => Self::Unreachable(api.to_string()),
+            // The CDN asked to slow down: the queue waits as long as it said
+            TrackError::Transfer(TransferError::Throttled(advised)) => Self::RateLimited(advised),
+            // The CDN is failing for now: like a gateway error of the API, the item waits
+            TrackError::Transfer(TransferError::Status(status)) if status.is_server_error() => {
+                Self::Unreachable(format!("the file server answered {status}"))
+            }
             full if full.is_storage_full() => Self::StorageFull(full.to_string()),
             other => Self::Track(other),
         }

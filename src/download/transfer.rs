@@ -49,6 +49,9 @@ pub enum Error {
     Http(String),
     #[error("the server answered {0}")]
     Status(wreq::StatusCode),
+    /// The CDN said "too many requests", and for how long to wait when it said so.
+    #[error("the server asked to slow down")]
+    Throttled(Option<Duration>),
     #[error("no data received for {} seconds", .0.as_secs())]
     Stalled(Duration),
     #[error("incomplete download: {received} of {expected} bytes")]
@@ -288,6 +291,12 @@ impl Fetcher {
         };
 
         let status = response.status();
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            // Not a connection lost: more requests would be what the CDN refuses
+            return Err(Error::Throttled(crate::qobuz::retry_after_of(
+                response.headers(),
+            )));
+        }
         if !status.is_success() {
             // A first request refused is the end of it; a later one is one more connection lost
             return if resuming

@@ -127,7 +127,12 @@ impl TrackError {
     /// again at once is what Qobuz just refused.
     fn is_final(&self) -> bool {
         match self {
-            Self::Cancelled | Self::PreviewOnly | Self::SubscriptionLapsed => true,
+            // The last of these is "too many requests": asking again in seconds is what the CDN
+            // refuses. The queue waits, which a retry loop cannot do
+            Self::Cancelled
+            | Self::PreviewOnly
+            | Self::SubscriptionLapsed
+            | Self::Transfer(TransferError::Throttled(_)) => true,
             Self::Api(error) => error.status() != Some(StatusCode::NOT_FOUND),
             Self::Transfer(TransferError::Status(status)) => {
                 matches!(*status, StatusCode::NOT_FOUND | StatusCode::GONE)

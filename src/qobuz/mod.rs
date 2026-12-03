@@ -15,7 +15,7 @@ mod signing;
 
 pub use auth::SessionCheck;
 pub use catalogue::FavoriteKind;
-pub use client::{Client, ClientConfig, Result, RetryPolicy};
+pub use client::{Client, ClientConfig, Result, RetryPolicy, retry_after_of};
 pub use error::Error;
 pub use models::*;
 pub use reach::Reach;

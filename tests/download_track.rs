@@ -9,8 +9,8 @@ use lofty::file::TaggedFileExt;
 use lofty::prelude::*;
 use lofty::probe::Probe;
 use qobuzdlx::download::{
-    Context, Environment, Fetcher, LogEvent, Refusals, TrackError, TrackRequest, TrackResult,
-    Tuning,
+    Context, Environment, Fetcher, JobError, LogEvent, Refusals, TrackError, TrackRequest,
+    TrackResult, TransferError, Tuning,
 };
 use qobuzdlx::naming::DownloadKind;
 use qobuzdlx::qobuz::{Album, Client, Track};
@@ -312,6 +312,52 @@ async fn an_api_error_does_not_replace_the_requested_quality() {
         assert!(!rig.expected_file().exists());
         assert!(formats_asked(&rig).iter().all(|format| format == "27"));
     }
+}
+
+#[tokio::test]
+async fn a_cdn_that_says_too_many_requests_is_asked_once_and_the_queue_waits_as_long_as_it_says() {
+    let mut rig = Rig::new().await;
+    rig.settings.download.quality = Quality::Flac24Max;
+    serve_highest_apart(&rig);
+    rig.server.on("/cdn/highest", |_| {
+        Reply::status(429).with_header("retry-after", "42")
+    });
+
+    let error = rig.download().await.unwrap_err();
+
+    assert!(
+        matches!(error, TrackError::Transfer(TransferError::Throttled(Some(wait))) if wait == Duration::from_secs(42)),
+        "{error}"
+    );
+    assert_eq!(
+        rig.server.count("/cdn/highest"),
+        1,
+        "no five attempts in a row"
+    );
+    assert_eq!(
+        rig.server.count("/cdn/good"),
+        0,
+        "no lower quality is taken"
+    );
+    // What the queue does with it: it waits, for what the CDN said
+    assert!(matches!(
+        JobError::from(error),
+        JobError::RateLimited(Some(wait)) if wait == Duration::from_secs(42)
+    ));
+}
+
+#[tokio::test]
+async fn a_cdn_that_keeps_failing_makes_the_item_wait_instead_of_failing_it() {
+    let mut rig = Rig::new().await;
+    rig.settings.download.quality = Quality::Flac24Max;
+    serve_highest_apart(&rig);
+    rig.server.on("/cdn/highest", |_| Reply::status(503));
+
+    let error = rig.download().await.unwrap_err();
+
+    // The five quick attempts are made, then the item goes back to waiting
+    assert_eq!(rig.server.count("/cdn/highest"), 5);
+    assert!(matches!(JobError::from(error), JobError::Unreachable(_)));
 }
 
 #[tokio::test]
