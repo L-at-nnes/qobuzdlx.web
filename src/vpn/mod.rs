@@ -10,5 +10,5 @@
 mod gluetun;
 
 pub use gluetun::{
-    Exit, Failure, GluetunConfig, Phase, Status, Test, Timing, Unavailable, Verdict, Vpn,
+    Auto, Exit, Failure, GluetunConfig, Phase, Status, Test, Timing, Unavailable, Verdict, Vpn,
 };

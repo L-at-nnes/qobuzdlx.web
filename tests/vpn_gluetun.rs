@@ -1,5 +1,6 @@
 mod common;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -8,11 +9,15 @@ use qobuzdlx::qobuz::Client;
 use qobuzdlx::vpn::{Failure, GluetunConfig, Phase, Timing, Unavailable, Verdict, Vpn};
 use serde_json::json;
 
-const TIMING: Timing = Timing {
-    question: Duration::from_millis(500),
-    poll: Duration::from_millis(10),
-    change: Duration::from_secs(5),
-};
+fn timing() -> Timing {
+    Timing {
+        question: Duration::from_millis(500),
+        poll: Duration::from_millis(10),
+        change: Duration::from_secs(5),
+        pause_unit: Duration::from_millis(1),
+        max_changes: 10,
+    }
+}
 
 /// An address where nothing listens.
 const NOBODY: &str = "http://127.0.0.1:1";
@@ -65,7 +70,7 @@ async fn fixture(control: Option<&str>, named: bool) -> Fixture {
             proxy: NOBODY.to_owned(),
             on_by_default: named,
         },
-        TIMING,
+        timing(),
     );
     Fixture {
         server,
@@ -219,7 +224,7 @@ async fn the_choice_of_the_user_survives_a_restart() {
         fixture.client.clone(),
         fixture.directory.path(),
         GluetunConfig::new(None, None),
-        TIMING,
+        timing(),
     );
 
     assert!(reopened.enabled());
@@ -238,4 +243,176 @@ async fn a_test_with_the_vpn_off_asks_qobuz_directly() {
         // Kept, and shown only while the VPN is on
         None
     );
+}
+
+// ─── The server changed by itself until Qobuz accepts the address ───
+
+/// A `gluetun` that counts how many times its VPN was started again, and a Qobuz that turns the
+/// address away until it has been started again `accepts_after` times. The proxy is the server
+/// itself, so that what goes through it is answered.
+struct Searching {
+    server: FakeServer,
+    vpn: Vpn,
+    restarts: Arc<AtomicUsize>,
+}
+
+async fn searching(
+    accepts_after: Option<usize>,
+    max_changes: u32,
+    pause_unit: Duration,
+) -> Searching {
+    let server = FakeServer::start().await;
+    let client = server.client();
+    client.start_session(common::session());
+    let restarts = Arc::new(AtomicUsize::new(0));
+
+    let state = Arc::new(Mutex::new("running".to_owned()));
+    let shared = Arc::clone(&state);
+    let counted = Arc::clone(&restarts);
+    server.on("/v1/vpn/status", move |call| {
+        if call.method == axum::http::Method::PUT {
+            let asked: serde_json::Value = serde_json::from_slice(&call.body).unwrap();
+            let status = asked["status"].as_str().unwrap().to_owned();
+            if status == "running" {
+                counted.fetch_add(1, Ordering::SeqCst);
+            }
+            *shared.lock().unwrap() = status;
+            return Reply::json(json!({ "outcome": "ok" }));
+        }
+        Reply::json(json!({ "status": *shared.lock().unwrap() }))
+    });
+    server.on_json(
+        "/v1/publicip/ip",
+        json!({ "public_ip": "203.0.113.9", "country": "France" }),
+    );
+    let seen = Arc::clone(&restarts);
+    server.on("/api/genre/list", move |_| match accepts_after {
+        Some(needed) if seen.load(Ordering::SeqCst) >= needed => {
+            Reply::json(json!({ "genres": { "items": [] } }))
+        }
+        _ => Reply::text("<html>Access Denied</html>").with_status(403),
+    });
+
+    let directory = tempfile::tempdir().unwrap();
+    let vpn = Vpn::with_timing(
+        client,
+        directory.path(),
+        GluetunConfig {
+            control: server.url().to_owned(),
+            proxy: server.url().to_owned(),
+            on_by_default: false,
+        },
+        Timing {
+            pause_unit,
+            max_changes,
+            ..timing()
+        },
+    );
+    std::mem::forget(directory);
+    Searching {
+        server,
+        vpn,
+        restarts,
+    }
+}
+
+async fn until(what: &str, mut done: impl FnMut() -> bool) {
+    for _ in 0..500 {
+        if done() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("{what}");
+}
+
+#[tokio::test]
+async fn a_refused_address_makes_it_change_the_server_until_qobuz_accepts() {
+    let search = searching(Some(2), 10, Duration::from_millis(1)).await;
+
+    search.vpn.set_enabled(true).await.unwrap();
+    until("the search did not end well", || {
+        let status = search.vpn.status();
+        status.qobuz.map(|test| test.verdict) == Some(Verdict::Reachable) && !status.auto.searching
+    })
+    .await;
+
+    let status = search.vpn.status();
+    assert_eq!(
+        search.restarts.load(Ordering::SeqCst),
+        2,
+        "two other servers were tried"
+    );
+    assert_eq!(
+        status.auto.attempts, 0,
+        "the count begins again once Qobuz accepts"
+    );
+    assert!(!status.auto.gave_up);
+    assert_eq!(status.phase, Phase::Connected);
+}
+
+#[tokio::test]
+async fn it_gives_up_after_the_limit_and_does_not_go_on() {
+    let search = searching(None, 3, Duration::from_millis(1)).await;
+
+    search.vpn.set_enabled(true).await.unwrap();
+    until("it did not give up", || search.vpn.status().auto.gave_up).await;
+
+    let status = search.vpn.status();
+    assert_eq!(status.auto.attempts, 3);
+    assert_eq!(status.auto.max, 3);
+    assert!(!status.auto.searching);
+    assert_eq!(search.restarts.load(Ordering::SeqCst), 3);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(
+        search.restarts.load(Ordering::SeqCst),
+        3,
+        "it went on after giving up"
+    );
+}
+
+#[tokio::test]
+async fn with_it_switched_off_the_server_is_left_alone() {
+    let search = searching(None, 10, Duration::from_millis(1)).await;
+    assert!(search.vpn.auto_change(), "it is on until the user says not");
+    search.vpn.set_auto_change(false);
+
+    search.vpn.set_enabled(true).await.unwrap();
+    until("the test of Qobuz did not come", || {
+        search.vpn.status().qobuz.is_some()
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+
+    let status = search.vpn.status();
+    assert_eq!(
+        status.qobuz.map(|test| test.verdict),
+        Some(Verdict::Blocked)
+    );
+    assert!(!status.auto.enabled);
+    assert!(!status.auto.searching);
+    assert_eq!(search.restarts.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn switching_the_vpn_off_stops_the_search() {
+    // Long pauses: the search is waiting between two changes
+    let search = searching(None, 50, Duration::from_millis(60)).await;
+    search.vpn.set_enabled(true).await.unwrap();
+    until("the search did not start", || {
+        search.vpn.status().auto.searching
+    })
+    .await;
+
+    search.vpn.set_enabled(false).await.unwrap();
+    let tried = search.restarts.load(Ordering::SeqCst);
+    tokio::time::sleep(Duration::from_millis(800)).await;
+
+    let status = search.vpn.status();
+    assert!(!status.auto.searching);
+    assert!(
+        search.restarts.load(Ordering::SeqCst) <= tried + 1,
+        "the search went on with the VPN off"
+    );
+    let _ = &search.server;
 }

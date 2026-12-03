@@ -4,7 +4,7 @@
 //! and what the user asks of it.
 
 use axum::extract::State;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 
@@ -15,6 +15,7 @@ use crate::vpn::{Status, Unavailable};
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/vpn", get(status).put(switch))
+        .route("/vpn/auto", put(auto_change))
         .route("/vpn/change", post(change))
         .route("/vpn/test", post(test_qobuz))
 }
@@ -48,6 +49,16 @@ async fn switch(
         .await
         .map(Json)
         .map_err(unavailable)
+}
+
+#[derive(Deserialize)]
+struct Auto {
+    enabled: bool,
+}
+
+/// Chooses whether the server is changed by itself until Qobuz accepts its address.
+async fn auto_change(State(state): State<AppState>, Json(auto): Json<Auto>) -> Json<Status> {
+    Json(state.vpn.set_auto_change(auto.enabled))
 }
 
 /// Asks `gluetun` for another server. The answer comes at once, saying it is connecting.

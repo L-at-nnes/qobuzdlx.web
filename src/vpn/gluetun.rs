@@ -5,9 +5,11 @@
 //! real address. They go out directly again only when the user switches the VPN off.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -74,6 +76,11 @@ pub struct Timing {
     pub poll: Duration,
     /// For `gluetun` to stop, then to be back with an address.
     pub change: Duration,
+    /// The unit of the pauses between two automatic changes of server: the pause before the n-th is
+    /// `5 + 3 n` units, 60 at most, and up to 5 more by chance. A second.
+    pub pause_unit: Duration,
+    /// How many times the server is changed by itself before giving up.
+    pub max_changes: u32,
 }
 
 impl Default for Timing {
@@ -82,6 +89,8 @@ impl Default for Timing {
             question: Duration::from_secs(3),
             poll: Duration::from_secs(1),
             change: Duration::from_secs(90),
+            pause_unit: Duration::from_secs(1),
+            max_changes: 100,
         }
     }
 }
@@ -153,6 +162,21 @@ pub struct Status {
     /// Where the requests appear to come from. Only while the VPN is on.
     pub exit: Option<Exit>,
     pub qobuz: Option<Test>,
+    pub auto: Auto,
+}
+
+/// The server changed by itself until Qobuz accepts its address.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Auto {
+    /// The user wants it (it is on unless they switched it off).
+    pub enabled: bool,
+    /// It is looking: a change is going on or waiting.
+    pub searching: bool,
+    /// How many times the server has been changed in this search.
+    pub attempts: u32,
+    pub max: u32,
+    /// It changed the server `max` times and Qobuz still refuses: it stopped.
+    pub gave_up: bool,
 }
 
 /// The VPN cannot be used: no `gluetun` answers.
@@ -177,12 +201,18 @@ struct Live {
     qobuz: Option<(Verdict, Instant)>,
     /// A change of server is going on.
     changing: bool,
+    /// The search for an address Qobuz accepts that is running, by its number.
+    search: Option<u64>,
+    attempts: u32,
+    gave_up: bool,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Saved {
     /// What the user chose; nothing until they did.
     enabled: Option<bool>,
+    /// Whether the server is changed by itself until Qobuz accepts it; on until the user says not.
+    auto_change: Option<bool>,
 }
 
 struct Inner {
@@ -194,6 +224,7 @@ struct Inner {
     client: Client,
     control: wreq::Client,
     live: Mutex<Live>,
+    searches: AtomicU64,
 }
 
 impl std::fmt::Debug for Inner {
@@ -245,6 +276,7 @@ impl Vpn {
                 client,
                 control,
                 live: Mutex::default(),
+                searches: AtomicU64::new(0),
             }),
         }
     }
@@ -265,6 +297,17 @@ impl Vpn {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .enabled
             .unwrap_or(self.inner.config.on_by_default)
+    }
+
+    /// Whether the server is changed by itself until Qobuz accepts its address.
+    #[must_use]
+    pub fn auto_change(&self) -> bool {
+        self.inner
+            .saved
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .auto_change
+            .unwrap_or(true)
     }
 
     /// Sets the route of the requests as the VPN is, on or off, as the application starts. With the
@@ -323,6 +366,13 @@ impl Vpn {
                     age_seconds: at.elapsed().as_secs(),
                 })
             }),
+            auto: Auto {
+                enabled: self.auto_change(),
+                searching: enabled && live.search.is_some(),
+                attempts: live.attempts,
+                max: self.inner.timing.max_changes,
+                gave_up: live.gave_up,
+            },
         }
     }
 
@@ -426,12 +476,49 @@ impl Vpn {
             }
         }
         self.apply_route();
-        self.live().qobuz = None;
+        {
+            let mut live = self.live();
+            live.qobuz = None;
+            // A new start: the search stops, and the count begins again
+            live.search = None;
+            live.attempts = 0;
+            live.gave_up = false;
+        }
         if enabled {
             self.test_when_connected();
         }
         self.refresh().await;
         Ok(self.status())
+    }
+
+    /// Chooses whether the server is changed by itself, until Qobuz accepts its address, when it does
+    /// not. Turning it on looks again at the answer of Qobuz; turning it off stops a search.
+    pub fn set_auto_change(&self, on: bool) -> Status {
+        {
+            let mut saved = self
+                .inner
+                .saved
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            saved.auto_change = Some(on);
+            if let Err(error) = self.inner.file.save(&*saved) {
+                tracing::warn!(%error, "the choice about the VPN could not be saved");
+            }
+        }
+        let refused = {
+            let mut live = self.live();
+            live.search = None;
+            live.attempts = 0;
+            live.gave_up = false;
+            matches!(
+                live.qobuz,
+                Some((Verdict::Blocked | Verdict::Unreachable, _))
+            )
+        };
+        if on && refused {
+            self.start_search();
+        }
+        self.status()
     }
 
     /// Asks `gluetun` for another server: it stops its VPN and starts it again, and picks the server
@@ -453,6 +540,10 @@ impl Vpn {
             }
             live.changing = true;
             live.qobuz = None;
+            // The user takes over: the search stops, and the count begins again
+            live.search = None;
+            live.attempts = 0;
+            live.gave_up = false;
         }
         let vpn = self.clone();
         tokio::spawn(async move {
@@ -505,7 +596,22 @@ impl Vpn {
         verdict
     }
 
-    /// The first answer of Qobuz is worth having without anyone asking, once the VPN is up.
+    /// Asks Qobuz, and again if nothing comes back: a tunnel that has just come up may not carry
+    /// traffic for a moment.
+    async fn test_with_retries(&self) -> Verdict {
+        let mut verdict = self.test_qobuz().await;
+        for _ in 1..3 {
+            if verdict != Verdict::Unreachable {
+                break;
+            }
+            tokio::time::sleep(self.inner.timing.poll * 3).await;
+            verdict = self.test_qobuz().await;
+        }
+        verdict
+    }
+
+    /// The first answer of Qobuz is worth having without anyone asking, once the VPN is up. When
+    /// Qobuz does not accept the address, another is looked for, unless the user asked not to.
     fn test_when_connected(&self) {
         let vpn = self.clone();
         tokio::spawn(async move {
@@ -513,13 +619,8 @@ impl Vpn {
             while Instant::now() < deadline {
                 vpn.refresh().await;
                 if vpn.status().phase == Phase::Connected {
-                    // A tunnel that has just come up may not carry traffic for a moment
-                    for _ in 0..3 {
-                        if vpn.test_qobuz().await != Verdict::Unreachable {
-                            break;
-                        }
-                        tokio::time::sleep(vpn.inner.timing.poll * 3).await;
-                    }
+                    let verdict = vpn.test_with_retries().await;
+                    vpn.after_test(verdict);
                     return;
                 }
                 if !vpn.enabled() {
@@ -529,6 +630,112 @@ impl Vpn {
             }
         });
     }
+
+    fn after_test(&self, verdict: Verdict) {
+        if verdict == Verdict::Reachable {
+            let mut live = self.live();
+            live.attempts = 0;
+            live.gave_up = false;
+        } else {
+            self.start_search();
+        }
+    }
+
+    /// Starts looking for an address Qobuz accepts, if it is wanted and not already going on.
+    fn start_search(&self) {
+        if !self.enabled() || !self.auto_change() {
+            return;
+        }
+        let id = self.inner.searches.fetch_add(1, Ordering::SeqCst) + 1;
+        {
+            let mut live = self.live();
+            if live.search.is_some() || live.gave_up {
+                return;
+            }
+            live.search = Some(id);
+        }
+        let vpn = self.clone();
+        tokio::spawn(async move {
+            vpn.search(id).await;
+            let mut live = vpn.live();
+            if live.search == Some(id) {
+                live.search = None;
+            }
+        });
+    }
+
+    /// Whether the search `id` is still wanted: nothing took over, and the VPN and the search are on.
+    fn wanted(&self, id: u64) -> bool {
+        self.live().search == Some(id) && self.enabled() && self.auto_change()
+    }
+
+    /// The pause before the `attempt`-th change: longer each time, with some chance in it, so that
+    /// a hundred changes are neither a burst nor a rhythm.
+    fn pause_before(&self, attempt: u32) -> Duration {
+        let units = pause_units(attempt) + u64::from(rand::rng().random::<u8>() % 6);
+        self.inner.timing.pause_unit * u32::try_from(units).unwrap_or(65)
+    }
+
+    /// Sleeps `total`, by short steps, as long as the search `id` is wanted.
+    async fn rest(&self, id: u64, total: Duration) -> bool {
+        let step = Duration::from_millis(200).min(total.max(Duration::from_millis(1)));
+        let deadline = Instant::now() + total;
+        while Instant::now() < deadline {
+            if !self.wanted(id) {
+                return false;
+            }
+            tokio::time::sleep(step.min(deadline - Instant::now())).await;
+        }
+        self.wanted(id)
+    }
+
+    /// Changes the server again and again, with pauses, until Qobuz accepts the address, up to
+    /// `max_changes` times.
+    async fn search(&self, id: u64) {
+        while self.wanted(id) {
+            let attempt = {
+                let mut live = self.live();
+                if live.attempts >= self.inner.timing.max_changes {
+                    live.gave_up = true;
+                    tracing::warn!(
+                        max = self.inner.timing.max_changes,
+                        "no address Qobuz accepts was found: the search stops"
+                    );
+                    return;
+                }
+                live.attempts += 1;
+                live.attempts
+            };
+            if !self.rest(id, self.pause_before(attempt)).await {
+                return;
+            }
+            {
+                let mut live = self.live();
+                live.changing = true;
+                live.qobuz = None;
+            }
+            self.restart().await;
+            self.live().changing = false;
+            self.refresh().await;
+            if !self.wanted(id) {
+                return;
+            }
+            let verdict = self.test_with_retries().await;
+            tracing::info!(attempt, ?verdict, "tried another server");
+            if verdict == Verdict::Reachable {
+                let mut live = self.live();
+                live.attempts = 0;
+                live.gave_up = false;
+                return;
+            }
+        }
+    }
+}
+
+/// The pause before the `attempt`-th change, in units, before the part left to chance: 8, then 3
+/// more each time, 60 at most.
+fn pause_units(attempt: u32) -> u64 {
+    u64::from((5 + 3 * attempt).min(60))
 }
 
 /// Reads the answer of the control server about the public address.
@@ -553,6 +760,15 @@ fn exit_of(answer: &serde_json::Value) -> Option<(Exit, Option<String>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pauses_grow_then_stop_growing() {
+        assert_eq!(pause_units(1), 8);
+        assert_eq!(pause_units(2), 11);
+        assert_eq!(pause_units(18), 59);
+        assert_eq!(pause_units(19), 60);
+        assert_eq!(pause_units(100), 60);
+    }
 
     #[test]
     fn the_exit_is_read_from_the_control_server() {

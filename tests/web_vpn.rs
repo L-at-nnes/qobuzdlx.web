@@ -75,3 +75,22 @@ async fn a_test_of_qobuz_answers_with_the_state() {
     assert_eq!(answer.status, 200);
     assert_eq!(answer.json()["phase"], "off");
 }
+
+#[tokio::test]
+async fn the_change_of_server_by_itself_is_on_until_the_user_switches_it_off() {
+    let app = TestApp::start().await;
+
+    let before = app.browser().get("/api/vpn").await.json();
+    let off = app
+        .browser()
+        .put("/api/vpn/auto", json!({ "enabled": false }))
+        .await;
+    let after = app.browser().get("/api/vpn").await.json();
+
+    assert_eq!(before["auto"]["enabled"], true);
+    assert_eq!(before["auto"]["max"], 100);
+    assert_eq!(before["auto"]["searching"], false);
+    assert_eq!(off.status, 200);
+    assert_eq!(off.json()["auto"]["enabled"], false);
+    assert_eq!(after["auto"]["enabled"], false);
+}
