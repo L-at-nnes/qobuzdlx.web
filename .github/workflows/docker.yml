@@ -104,7 +104,7 @@ jobs:
       # Pushed by its digest only: the tags are given once both architectures are there
       - name: Build and push
         id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${{ matrix.platform }}
