@@ -275,6 +275,9 @@ impl Vpn {
         tokio::spawn(async move {
             vpn.refresh().await;
         });
+        if self.enabled() {
+            self.test_when_connected();
+        }
     }
 
     fn apply_route(&self) {
@@ -510,7 +513,13 @@ impl Vpn {
             while Instant::now() < deadline {
                 vpn.refresh().await;
                 if vpn.status().phase == Phase::Connected {
-                    vpn.test_qobuz().await;
+                    // A tunnel that has just come up may not carry traffic for a moment
+                    for _ in 0..3 {
+                        if vpn.test_qobuz().await != Verdict::Unreachable {
+                            break;
+                        }
+                        tokio::time::sleep(vpn.inner.timing.poll * 3).await;
+                    }
                     return;
                 }
                 if !vpn.enabled() {
