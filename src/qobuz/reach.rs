@@ -1,10 +1,15 @@
 //! Asking Qobuz nothing in particular, to learn whether it answers this network.
 
+use std::time::Duration;
+
 use wreq::StatusCode;
 
 use super::client::Auth;
 use super::credentials::probe_app_id;
 use super::{Client, Error};
+
+/// How long Qobuz is given to answer a call that needs no account.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// What Qobuz answered to a call that needs no account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,18 +26,14 @@ impl Client {
     /// Makes one call that needs no account and says what became of it. Meant for a person asking
     /// "does Qobuz take this connection?", for instance behind a VPN.
     pub async fn reach(&self) -> Reach {
-        let result = self
-            .get_text_once(
-                "genre/list",
-                &[],
-                Auth::App {
-                    app_id: &probe_app_id(),
-                },
-            )
-            .await;
-        match result {
-            Ok(_) => Reach::Answered,
-            Err(error) => classify(&error),
+        let app_id = probe_app_id();
+        let call = self.get_text_once("genre/list", &[], Auth::App { app_id: &app_id });
+        // A call with nothing to ask answers at once: waiting longer only slows down who is looking
+        // for an address that works
+        match tokio::time::timeout(PROBE_TIMEOUT, call).await {
+            Ok(Ok(_)) => Reach::Answered,
+            Ok(Err(error)) => classify(&error),
+            Err(_) => Reach::Unreachable,
         }
     }
 }
