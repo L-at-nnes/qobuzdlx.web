@@ -5,6 +5,8 @@
 #
 # Then open http://localhost:8080. Set ACCESS_PASSWORD in a .env file next to this one
 # (see .env.example).
+#
+# An optional VPN (gluetun) is in docker-compose.vpn.yml: see the README, "Using a VPN".
 services:
   qobuzdlx:
     build: .
@@ -20,9 +22,6 @@ services:
       ALLOW_OPEN: ${ALLOW_OPEN:-0}
       # Set to true only behind a reverse proxy that serves the interface over HTTPS.
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      # Optional VPN: the path, inside the container, of a WireGuard configuration (see the README).
-      # Mount the file below and set WIREGUARD_CONFIG=/wireguard/wg0.conf in .env.
-      WIREGUARD_CONFIG: ${WIREGUARD_CONFIG:-}
     volumes:
       - config:/config
       # A name keeps the music in a Docker volume. A path (/srv/music) puts it in that folder of the
@@ -30,8 +29,6 @@ services:
       - ${DOWNLOADS_DIR:-downloads}:/downloads
       # Extensions: uncomment to load the folders of ./extensions (see docs/extensions.md)
       # - ./extensions:/config/extensions:ro
-      # VPN: a WireGuard configuration to use (the key stays inside the container)
-      # - ./wg0.conf:/wireguard/wg0.conf:ro
     restart: unless-stopped
     # The application needs no privilege: it runs as an unprivileged user and listens on a high port.
     security_opt:

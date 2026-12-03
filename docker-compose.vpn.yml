@@ -1,0 +1,41 @@
+# Optional VPN: a gluetun container next to QobuzDLX, which then sends its requests to Qobuz through it.
+#
+#   1. Put your WireGuard private key in .env (see .env.example): WIREGUARD_PRIVATE_KEY=...
+#   2. docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d
+#
+# Without this file nothing changes: there is no VPN, and the VPN section of the settings stays grey.
+# Gluetun holds the key, picks the server and keeps its firewall shut when the tunnel drops, so a
+# dropped VPN stops the requests instead of sending them from your own address.
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3
+    container_name: gluetun-qobuzdlx
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      # Proton VPN by default. The key alone is enough: the server is chosen from the countries below.
+      # For another provider see https://github.com/qdm12/gluetun-wiki (it may also want
+      # WIREGUARD_ADDRESSES).
+      VPN_SERVICE_PROVIDER: ${VPN_SERVICE_PROVIDER:-protonvpn}
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?put your WireGuard private key in .env}
+      # Where the servers are picked from. A city narrows it further: some exits are refused by Qobuz
+      # and others are not, and a good city keeps the "Change IP" button from landing on a bad one.
+      SERVER_COUNTRIES: ${SERVER_COUNTRIES:-France}
+      SERVER_CITIES: ${SERVER_CITIES:-}
+      # The proxy QobuzDLX sends its requests to
+      HTTPPROXY: "on"
+    volumes:
+      # Lets QobuzDLX read the state of the VPN and ask for another server, from this network only:
+      # nothing is published on the host
+      - ./gluetun/auth.toml:/gluetun/auth/config.toml:ro
+    restart: unless-stopped
+
+  qobuzdlx:
+    environment:
+      GLUETUN_URL: http://gluetun:8000
+      GLUETUN_PROXY: http://gluetun:8888
+    depends_on:
+      - gluetun

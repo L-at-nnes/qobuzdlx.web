@@ -1,0 +1,9 @@
+# What QobuzDLX may ask of the control server of gluetun, without a key.
+#
+# The control server is only reachable inside the Compose network (nothing is published on the
+# host), so this lets the other containers of the project read the state of the VPN and restart it,
+# and nothing else.
+[[roles]]
+name = "qobuzdlx"
+routes = ["GET /v1/publicip/ip", "GET /v1/vpn/status", "PUT /v1/vpn/status"]
+auth = "none"
