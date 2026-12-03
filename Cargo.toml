@@ -24,7 +24,7 @@ rand = "0.10.3"
 regex = "1.13.1"
 httpdate = "1.0"
 jiff = { version = "0.2.29", default-features = false, features = ["std", "tzdb-bundle-always"] }
-wreq = { version = "6.0.0-rc.31", features = ["gzip", "brotli", "deflate", "zstd", "query", "form", "stream", "system-proxy", "socks"] }
+wreq = { version = "6.0.0-rc.31", features = ["gzip", "brotli", "deflate", "zstd", "query", "form", "json", "stream", "system-proxy"] }
 wreq-util = "3.0.0-rc.14"
 rust-embed = "8.13.0"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -40,7 +40,6 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unicode-segmentation = "1.13.3"
 url = "2.5.8"
-wgproxyrs = "=0.3.0"
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -68,7 +67,6 @@ base64 = "0.23.1"
 flacenc = "0.5.1"
 tempfile = "3.27.0"
 tokio = { version = "1.53.2", features = ["test-util"] }
-boringtun = "0.7.1"
 
 # Argon2 is slow by design: unoptimised it would make every test that signs in take seconds
 [profile.dev.package.argon2]

@@ -8,7 +8,7 @@ use qobuzdlx::download::{Manager, ManagerConfig, Tuning};
 use qobuzdlx::extensions::{self, Extensions};
 use qobuzdlx::qobuz::{Client, ClientConfig, Restored, Sessions};
 use qobuzdlx::settings::SettingsStore;
-use qobuzdlx::vpn::{Profiles, Vpn};
+use qobuzdlx::vpn::{GluetunConfig, Vpn};
 use qobuzdlx::web::{self, AppState, Shared};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
@@ -19,6 +19,8 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// A few short retries allow for the network coming up just after the server.
+/// How long the session waits for the VPN, when it is on, before trying anyway.
+const VPN_WAIT: Duration = Duration::from_secs(120);
 const RESTORE_ATTEMPTS: u32 = 3;
 const RESTORE_DELAY: Duration = Duration::from_secs(30);
 
@@ -90,11 +92,14 @@ async fn run() -> anyhow::Result<()> {
         extensions: extensions.clone(),
     });
 
-    let profiles = Profiles::open(&config.config_dir);
-    if let Some(path) = &config.wireguard_config {
-        import_wireguard(&profiles, path);
-    }
-    let vpn = Vpn::new(profiles, client.clone());
+    let vpn = Vpn::new(
+        client.clone(),
+        &config.config_dir,
+        GluetunConfig::new(
+            config.gluetun_url.as_deref(),
+            config.gluetun_proxy.as_deref(),
+        ),
+    );
 
     let state = AppState::new(Shared {
         version: VERSION,
@@ -113,11 +118,10 @@ async fn run() -> anyhow::Result<()> {
 
     // With the VPN on, the session is opened once the tunnel is up: before, every request would
     // fail and the restoration would wait for its first retry
+    vpn.start();
     let booting = state.clone();
     tokio::spawn(async move {
-        if vpn.profiles().enabled() {
-            vpn.connect().await;
-        }
+        vpn.wait_until_ready(VPN_WAIT).await;
         restore_session(&booting);
     });
 
@@ -130,26 +134,6 @@ async fn run() -> anyhow::Result<()> {
     tracing::info!("stopping");
     state.downloads.finish_shutdown().await;
     Ok(())
-}
-
-/// Reads the `WireGuard` configuration the operator mounted. The first time, it is used and the VPN
-/// is switched on; later the user is in charge.
-fn import_wireguard(profiles: &Profiles, path: &std::path::Path) {
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) => {
-            tracing::warn!(path = %path.display(), %error, "the WireGuard configuration could not be read");
-            return;
-        }
-    };
-    match profiles.import("WIREGUARD_CONFIG", &text) {
-        Ok(true) => match profiles.set_enabled(true) {
-            Ok(()) => tracing::info!("VPN: using the configuration of WIREGUARD_CONFIG"),
-            Err(error) => tracing::warn!(%error, "the VPN could not be switched on"),
-        },
-        Ok(false) => {}
-        Err(error) => tracing::warn!(%error, "the WireGuard configuration was not used"),
-    }
 }
 
 /// Opens the saved Qobuz session again in the background, and forgets it if Qobuz refuses it later.

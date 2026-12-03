@@ -43,9 +43,12 @@ pub struct RuntimeConfig {
     /// Mark the unlock cookie `Secure` (`COOKIE_SECURE=true`). Only for deployments served over
     /// HTTPS: browsers refuse a `Secure` cookie on plain HTTP.
     pub cookie_secure: bool,
-    /// A `WireGuard` configuration file to use as a VPN server (`WIREGUARD_CONFIG`). The VPN is
-    /// switched on the first time the file is read.
-    pub wireguard_config: Option<PathBuf>,
+    /// The control server of the `gluetun` that provides the VPN (`GLUETUN_URL`). Naming one also
+    /// switches the VPN on, until the user says otherwise.
+    pub gluetun_url: Option<String>,
+    /// The proxy of that `gluetun` (`GLUETUN_PROXY`), on the same host as its control server
+    /// unless given.
+    pub gluetun_proxy: Option<String>,
 }
 
 impl RuntimeConfig {
@@ -94,7 +97,8 @@ impl RuntimeConfig {
             allow_open: non_empty("ALLOW_OPEN").as_deref() == Some("1"),
             cookie_secure: non_empty("COOKIE_SECURE")
                 .is_some_and(|value| value.eq_ignore_ascii_case("true")),
-            wireguard_config: non_empty("WIREGUARD_CONFIG").map(PathBuf::from),
+            gluetun_url: non_empty("GLUETUN_URL"),
+            gluetun_proxy: non_empty("GLUETUN_PROXY"),
         })
     }
 }
@@ -110,20 +114,19 @@ mod tests {
     }
 
     #[test]
-    fn a_wireguard_file_is_optional() {
-        assert_eq!(config(&[]).unwrap().wireguard_config, None);
-        assert_eq!(
-            config(&[("WIREGUARD_CONFIG", "")])
-                .unwrap()
-                .wireguard_config,
-            None
-        );
-        assert_eq!(
-            config(&[("WIREGUARD_CONFIG", "/config/wg0.conf")])
-                .unwrap()
-                .wireguard_config,
-            Some(PathBuf::from("/config/wg0.conf"))
-        );
+    fn a_gluetun_is_optional() {
+        let none = config(&[]).unwrap();
+        assert_eq!((none.gluetun_url, none.gluetun_proxy), (None, None));
+
+        assert_eq!(config(&[("GLUETUN_URL", "")]).unwrap().gluetun_url, None);
+
+        let named = config(&[
+            ("GLUETUN_URL", "http://gluetun:8000"),
+            ("GLUETUN_PROXY", "http://gluetun:8888"),
+        ])
+        .unwrap();
+        assert_eq!(named.gluetun_url.as_deref(), Some("http://gluetun:8000"));
+        assert_eq!(named.gluetun_proxy.as_deref(), Some("http://gluetun:8888"));
     }
 
     #[test]

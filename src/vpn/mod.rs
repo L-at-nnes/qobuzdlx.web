@@ -1,11 +1,14 @@
-//! An optional VPN, a `WireGuard` tunnel run inside the application.
+//! An optional VPN, provided by a [`gluetun`](https://github.com/qdm12/gluetun) container that
+//! runs next to the application.
 //!
-//! No network interface is created and nothing needs administrator rights: the tunnel speaks
-//! `WireGuard` to the server over UDP, and the requests to Qobuz go through a SOCKS5 proxy that
-//! listens on this machine only. Nothing else on the machine uses the tunnel.
+//! `gluetun` holds the `WireGuard` key, picks the server, and keeps the firewall shut when the
+//! tunnel is down. The application only does two things with it: it sends its requests to Qobuz
+//! through the HTTP proxy of `gluetun`, and it talks to its control server to know where the
+//! requests come from and to ask for another server. With no `gluetun` around (the default),
+//! nothing here does anything: the requests go out directly.
 
-mod profiles;
-mod tunnel;
+mod gluetun;
 
-pub use profiles::{ProfileError, Profiles, Summary};
-pub use tunnel::{Exit, Failure, Phase, ServerInfo, Status, Test, Verdict, Vpn};
+pub use gluetun::{
+    Exit, Failure, GluetunConfig, Phase, Status, Test, Timing, Unavailable, Verdict, Vpn,
+};
