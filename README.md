@@ -64,7 +64,53 @@ I rewrote it because I was not happy with the interface or with the language it 
 
 ### With Docker Compose
 
-GitHub builds the image for x86 and ARM at every change and publishes it, so the server downloads it in a few seconds and compiles nothing.
+GitHub builds the image for x86 and ARM at every change and publishes it, so the server downloads it in a few seconds and compiles nothing. There are two Compose files, and you use one of them: the first is the simple one, the second adds a VPN.
+
+**Without a VPN** (the default), `docker-compose.yml`:
+
+```yaml
+# Ready-made image, built by GitHub for x86 and ARM (a few seconds to download):
+#   docker compose pull && docker compose up -d
+# Or build it here from the source (takes a while the first time):
+#   docker compose up -d --build
+#
+# Then open http://localhost:8080. Set ACCESS_PASSWORD in a .env file next to this one
+# (see .env.example).
+#
+# With a VPN (gluetun) in the same file: docker-compose.vpn.yml, see the README, "Using a VPN".
+services:
+  qobuzdlx:
+    build: .
+    # A version can be chosen in .env: QOBUZDLX_IMAGE=ghcr.io/l-at-nnes/qobuzdlx.web:1.2.3
+    image: ${QOBUZDLX_IMAGE:-ghcr.io/l-at-nnes/qobuzdlx.web:latest}
+    container_name: qobuzdlx
+    ports:
+      - "${PUBLISH_HOST:-127.0.0.1}:${PORT:-8080}:8080"
+    environment:
+      # Password of the interface, 8 characters at least.
+      ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
+      # Only set to 1 if you intentionally want an instance without an access password.
+      ALLOW_OPEN: ${ALLOW_OPEN:-0}
+      # Set to true only behind a reverse proxy that serves the interface over HTTPS.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    volumes:
+      - config:/config
+      # A name keeps the music in a Docker volume. A path (/srv/music) puts it in that folder of the
+      # host, which then has to belong to uid 65532: chown -R 65532 /srv/music
+      - ${DOWNLOADS_DIR:-downloads}:/downloads
+      # Extensions: uncomment to load the folders of ./extensions (see docs/extensions.md)
+      # - ./extensions:/config/extensions:ro
+    restart: unless-stopped
+    # The application needs no privilege: it runs as an unprivileged user and listens on a high port.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  config:
+  downloads:
+```
 
 ```bash
 git clone https://github.com/L-at-nnes/qobuzdlx.web.git
@@ -76,6 +122,95 @@ sudo docker compose up -d
 ```
 
 Then open `http://localhost:8080` and sign in to Qobuz. Set `PUBLISH_HOST` to a LAN address if you need to reach it from another machine. The settings, the session and the queue live in a Docker volume and survive an update. To update, `git pull`, then run the same two `docker compose` commands.
+
+**With a VPN**, `docker-compose.vpn.yml`: the same application plus a [gluetun](https://github.com/qdm12/gluetun) container. The key of your VPN goes in `.env` (see [Using a VPN](#using-a-vpn)), and you start this file instead of the other one:
+
+```yaml
+# QobuzDLX with a VPN: the application and a gluetun container, in one file.
+#
+#   1. Put your WireGuard private key in .env (see .env.example): WIREGUARD_PRIVATE_KEY=...
+#   2. docker compose -f docker-compose.vpn.yml up -d
+#
+# This is docker-compose.yml (no VPN) plus gluetun. Both files use the same volumes, so the settings,
+# the session and the queue stay when you go from one to the other: run `docker compose down` for the
+# file you were using, then `up -d` for the other.
+#
+# Gluetun holds the key, picks the server and keeps its firewall shut when the tunnel drops, so a
+# dropped VPN stops the requests instead of sending them from your own address.
+#
+# Then open http://localhost:8080. Set ACCESS_PASSWORD in the .env file next to this one.
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3
+    container_name: gluetun-qobuzdlx
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      # Proton VPN by default. The key alone is enough: the server is chosen from the countries below.
+      # For another provider see https://github.com/qdm12/gluetun-wiki (it may also want
+      # WIREGUARD_ADDRESSES).
+      VPN_SERVICE_PROVIDER: ${VPN_SERVICE_PROVIDER:-protonvpn}
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?put your WireGuard private key in .env}
+      # Where the servers are picked from. A city narrows it further: some exits are refused by Qobuz
+      # and others are not, and a good city keeps the "Change IP" button from landing on a bad one.
+      SERVER_COUNTRIES: ${SERVER_COUNTRIES:-France}
+      SERVER_CITIES: ${SERVER_CITIES:-}
+      # The proxy QobuzDLX sends its requests to
+      HTTPPROXY: "on"
+    volumes:
+      # Lets QobuzDLX read the state of the VPN and ask for another server, from this network only:
+      # nothing is published on the host
+      - ./gluetun/auth.toml:/gluetun/auth/config.toml:ro
+    restart: unless-stopped
+
+  qobuzdlx:
+    build: .
+    # A version can be chosen in .env: QOBUZDLX_IMAGE=ghcr.io/l-at-nnes/qobuzdlx.web:1.2.3
+    image: ${QOBUZDLX_IMAGE:-ghcr.io/l-at-nnes/qobuzdlx.web:latest}
+    container_name: qobuzdlx
+    ports:
+      - "${PUBLISH_HOST:-127.0.0.1}:${PORT:-8080}:8080"
+    environment:
+      # Password of the interface, 8 characters at least.
+      ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
+      # Only set to 1 if you intentionally want an instance without an access password.
+      ALLOW_OPEN: ${ALLOW_OPEN:-0}
+      # Set to true only behind a reverse proxy that serves the interface over HTTPS.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Where gluetun is: naming it switches the VPN on, until it is switched off in the settings
+      GLUETUN_URL: http://gluetun:8000
+      GLUETUN_PROXY: http://gluetun:8888
+    volumes:
+      - config:/config
+      # A name keeps the music in a Docker volume. A path (/srv/music) puts it in that folder of the
+      # host, which then has to belong to uid 65532: chown -R 65532 /srv/music
+      - ${DOWNLOADS_DIR:-downloads}:/downloads
+      # Extensions: uncomment to load the folders of ./extensions (see docs/extensions.md)
+      # - ./extensions:/config/extensions:ro
+    depends_on:
+      - gluetun
+    restart: unless-stopped
+    # The application needs no privilege: it runs as an unprivileged user and listens on a high port.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  config:
+  downloads:
+```
+
+```bash
+# In .env, besides ACCESS_PASSWORD: WIREGUARD_PRIVATE_KEY=... (and SERVER_COUNTRIES, SERVER_CITIES)
+sudo docker compose -f docker-compose.vpn.yml pull
+sudo docker compose -f docker-compose.vpn.yml up -d
+```
+
+Both files use the same volumes: to go from one to the other, run `docker compose down` for the file you were using (the data stays), then `up -d` for the other.
 
 The image is `ghcr.io/l-at-nnes/qobuzdlx.web`. An image is built when a version tag is pushed, once: `v1.2.3` gives `1.2.3`, `1.2` and `latest`, which are the same image (a pre-release such as `v1.2.3-rc1` gives `1.2.3-rc1` only). A push to the main branch is checked, not published, so `latest` is the last release, not the last commit; every image is also kept under its short commit hash. If `docker compose pull` is refused, the package is still private: on GitHub, open the package, then Package settings, then Change visibility, then Public (or run `docker login ghcr.io` on the server).
 
@@ -157,13 +292,13 @@ The VPN is optional and off by default. It is a [`gluetun`](https://github.com/q
    # SERVER_CITIES=Paris
    ```
 
-3. Start both containers with the VPN file added to the usual one:
+3. Start the file that has both containers, instead of the usual one:
 
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d
+   docker compose -f docker-compose.vpn.yml up -d
    ```
 
-   The VPN is then on, and connects again by itself each time the containers start. Without the second file, nothing changes.
+   The VPN is then on, and connects again by itself each time the containers start. With the usual `docker-compose.yml`, nothing changes: no VPN.
 
 <p align="center">
   <img src="docs/screenshots/vpn-connected-light.png" alt="The VPN settings: connected, with the server, the IP address, the place, the network and what Qobuz answers" width="880">
