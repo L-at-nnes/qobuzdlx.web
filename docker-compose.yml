@@ -6,7 +6,7 @@
 # Then open http://localhost:8080. Set ACCESS_PASSWORD in a .env file next to this one
 # (see .env.example).
 #
-# An optional VPN (gluetun) is in docker-compose.vpn.yml: see the README, "Using a VPN".
+# With a VPN (gluetun) in the same file: docker-compose.vpn.yml, see the README, "Using a VPN".
 services:
   qobuzdlx:
     build: .
