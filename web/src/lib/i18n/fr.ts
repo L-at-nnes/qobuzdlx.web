@@ -597,7 +597,7 @@ export const fr: Record<Key, Message> = {
 	'vpn.use.hint': 'Envoie toutes les requêtes vers Qobuz par gluetun.',
 	'vpn.unavailable.title': 'Aucun gluetun trouvé',
 	'vpn.unavailable.text':
-		"Le VPN a besoin d'un conteneur gluetun à côté de l'application. Avec Docker Compose, mettez votre clé WireGuard dans .env, puis lancez les deux avec le fichier VPN :",
+		"Le VPN a besoin d'un conteneur gluetun à côté de l'application. Avec Docker Compose, mettez votre clé WireGuard dans .env, puis lancez le fichier qui a les deux :",
 	'vpn.unavailable.docs': 'Les étapes sont dans le README, à « Using a VPN ».',
 	'vpn.band.connected': 'VPN connecté',
 	'vpn.band.connecting': 'VPN : connexion en cours',

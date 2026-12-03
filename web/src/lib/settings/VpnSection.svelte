@@ -68,7 +68,7 @@
 				<strong>{t('vpn.unavailable.title')}</strong>
 			</p>
 			<p>{t('vpn.unavailable.text')}</p>
-			<pre><code>docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d</code></pre>
+			<pre><code>docker compose -f docker-compose.vpn.yml up -d</code></pre>
 			<p class="meta">{t('vpn.unavailable.docs')}</p>
 		</div>
 	{/if}

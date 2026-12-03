@@ -581,7 +581,7 @@ export const en = {
 	'vpn.use.hint': 'Sends every request to Qobuz through gluetun.',
 	'vpn.unavailable.title': 'No gluetun found',
 	'vpn.unavailable.text':
-		'The VPN needs a gluetun container next to the application. With Docker Compose, put your WireGuard key in .env, then start both with the VPN file:',
+		'The VPN needs a gluetun container next to the application. With Docker Compose, put your WireGuard key in .env, then start the file that has both:',
 	'vpn.unavailable.docs': 'The steps are in the README, under "Using a VPN".',
 	'vpn.band.connected': 'VPN connected',
 	'vpn.band.connecting': 'VPN: connecting',
