@@ -17,6 +17,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// JavaScript: a longer wait only means Qobuz stopped answering.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The JavaScript bundle of the web player is about 9 MB, and through a VPN it comes at a few
+/// hundred kilobytes a second.
+const WEB_TIMEOUT: Duration = Duration::from_secs(120);
+
 /// How transient failures (429 and 5xx from the edge) are retried.
 #[derive(Debug, Clone, Copy)]
 pub struct RetryPolicy {
@@ -362,7 +366,17 @@ impl Client {
         let mut attempt = 0;
         loop {
             attempt += 1;
-            let response = self.request(url, params, auth).send().await?;
+            let response = match self.request(url, params, auth).send().await {
+                Ok(response) => response,
+                // A connection that broke (a tunnel renewing its keys, a network that blinked) says
+                // nothing about the request, which only asked
+                Err(error) if attempt < policy.max_attempts => {
+                    tracing::warn!(%error, attempt, max = policy.max_attempts, "the connection broke, retrying");
+                    tokio::time::sleep(policy.base_delay).await;
+                    continue;
+                }
+                Err(error) => return Err(error.into()),
+            };
             if attempt >= policy.max_attempts || !is_transient_status(response.status()) {
                 return Ok(response);
             }
@@ -411,15 +425,24 @@ impl Client {
 
     /// Fetches a page of the web player: a plain GET with no identification.
     pub(super) async fn get_web_text(&self, path: &str) -> Result<String> {
-        let response = profile::apply(
-            self.inner
-                .http
-                .get(format!("{}{path}", self.inner.config.web_base)),
-            Kind::Document,
-        )
-        .timeout(REQUEST_TIMEOUT)
-        .send()
-        .await?;
+        let url = format!("{}{path}", self.inner.config.web_base);
+        let policy = self.inner.config.retry;
+        let mut attempt = 0;
+        let response = loop {
+            attempt += 1;
+            match profile::apply(self.inner.http.get(&url), Kind::Document)
+                .timeout(WEB_TIMEOUT)
+                .send()
+                .await
+            {
+                Ok(response) => break response,
+                Err(error) if attempt < policy.max_attempts => {
+                    tracing::warn!(%error, attempt, max = policy.max_attempts, "the connection broke, retrying");
+                    tokio::time::sleep(policy.base_delay).await;
+                }
+                Err(error) => return Err(error.into()),
+            }
+        };
         Self::successful_body(path, response).await
     }
 }

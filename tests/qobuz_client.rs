@@ -661,3 +661,53 @@ async fn a_pair_is_valid_only_when_qobuz_answers_200() {
         "an outage says nothing about the pair"
     );
 }
+
+/// A server that drops the first connection as it is made, and answers the next ones.
+async fn blinking_server() -> (String, std::sync::Arc<AtomicUsize>) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let connections = std::sync::Arc::new(AtomicUsize::new(0));
+    let counted = std::sync::Arc::clone(&connections);
+    tokio::spawn(async move {
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let number = counted.fetch_add(1, Ordering::SeqCst);
+            tokio::spawn(async move {
+                if number == 0 {
+                    return; // closed without a word
+                }
+                let mut request = [0u8; 4096];
+                let _ = stream.read(&mut request).await;
+                let body = r#"{"id":7,"title":"Song"}"#;
+                let answer = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(answer.as_bytes()).await;
+            });
+        }
+    });
+    (format!("http://{address}"), connections)
+}
+
+#[tokio::test]
+async fn a_connection_that_breaks_is_tried_again() {
+    let (url, connections) = blinking_server().await;
+    let client = Client::new(qobuzdlx::qobuz::ClientConfig {
+        api_base: format!("{url}/api/"),
+        web_base: url,
+        retry: qobuzdlx::qobuz::RetryPolicy {
+            max_attempts: 3,
+            base_delay: std::time::Duration::ZERO,
+            max_delay: std::time::Duration::ZERO,
+        },
+    });
+    client.start_session(session());
+
+    let track = client.track(7).await.unwrap();
+
+    assert_eq!(track.title, "Song");
+    assert_eq!(connections.load(Ordering::SeqCst), 2);
+}
