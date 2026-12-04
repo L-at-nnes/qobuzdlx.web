@@ -262,7 +262,7 @@ async (page) => {
 
 	const progress = (scene) => {
 		const idle = { running: false, item_id: null, percent: 0, album: null, tracks: [], halt: null, wait: null };
-		if (scene === 'break') return { ...idle, wait: { reason: 'break', until: now() + 187 } };
+		if (scene === 'break') return { ...idle, wait: { reason: 'break', condition: 'tracks', until: now() + 187 } };
 		if (scene === 'rate_limited') return { ...idle, wait: { reason: 'rate_limited', until: now() + 118 } };
 		if (scene === 'paused') return { ...idle, halt: 'paused' };
 		if (scene === 'empty') return idle;
