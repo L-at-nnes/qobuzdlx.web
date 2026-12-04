@@ -68,9 +68,12 @@
 		<div class="notice calm" role="status">
 			<Icon name="clock" size={18} />
 			<span>
-				{t(`downloads.wait.${downloads.progress.wait.reason}`, {
-					time: waitEnds.toLocaleTimeString(locale.current, { timeStyle: 'short' })
-				})}
+				{t(
+					(downloads.progress.wait.condition
+						? `downloads.wait.break.${downloads.progress.wait.condition}`
+						: `downloads.wait.${downloads.progress.wait.reason}`) as 'downloads.wait.break',
+					{ time: waitEnds.toLocaleTimeString(locale.current, { timeStyle: 'short' }) }
+				)}
 				<span class="figures muted">· {waitLeft} s</span>
 			</span>
 		</div>

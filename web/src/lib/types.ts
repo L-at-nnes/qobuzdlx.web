@@ -188,6 +188,8 @@ export interface Progress {
 	wait: {
 		reason: 'between_albums' | 'break' | 'rate_limited' | 'unreachable' | 'daily_limit' | 'hourly_limit' | 'ultra_patient' | 'quiet_hours';
 		until: number;
+		/** For a long break, the limit that started it. */
+		condition?: 'tracks' | 'albums' | 'volume';
 	} | null;
 }
 

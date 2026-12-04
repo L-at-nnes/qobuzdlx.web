@@ -9,7 +9,9 @@ use super::{Inner, locked};
 use crate::download::item::{ItemStatus, QueueItem, now};
 use crate::download::job::{Job, JobError, JobSetup};
 use crate::download::log::LogEvent;
-use crate::download::progress::{Gate, Halt, Progress, ScheduledBreak, Wait, WaitReason};
+use crate::download::progress::{
+    BreakCondition, Gate, Halt, Progress, ScheduledBreak, Wait, WaitReason,
+};
 use crate::download::report::{Outcome, Reporter};
 use crate::extensions::{self, HaltReason, ItemFinished};
 use crate::qobuz::Subscription;
@@ -302,7 +304,7 @@ impl Inner {
             Pace::None => {}
             Pace::Unreachable { reason } => {
                 let duration = limits.outage_wait(self.outages.load(Ordering::SeqCst));
-                self.hold_back(WaitReason::Unreachable, duration, |seconds| {
+                self.hold_back(WaitReason::Unreachable, None, duration, |seconds| {
                     LogEvent::QobuzUnreachable {
                         error: reason,
                         seconds,
@@ -320,12 +322,15 @@ impl Inner {
                         self.halt(Halt::SubscriptionLapsed);
                         return;
                     }
-                    self.hold_back(WaitReason::Break, pause.duration, |seconds| {
-                        LogEvent::BreakStarted {
+                    self.hold_back(
+                        WaitReason::Break,
+                        Some(pause.condition),
+                        pause.duration,
+                        |seconds| LogEvent::BreakStarted {
                             seconds,
                             condition: pause.condition,
-                        }
-                    })
+                        },
+                    )
                     .await;
                 } else {
                     let duration = if wrote {
@@ -333,7 +338,7 @@ impl Inner {
                     } else {
                         limits.between_albums.shortest()
                     };
-                    self.hold_back(WaitReason::BetweenAlbums, duration, |seconds| {
+                    self.hold_back(WaitReason::BetweenAlbums, None, duration, |seconds| {
                         LogEvent::BetweenAlbums { seconds }
                     })
                     .await;
@@ -345,6 +350,7 @@ impl Inner {
     async fn hold_back(
         &self,
         reason: WaitReason,
+        condition: Option<BreakCondition>,
         duration: Duration,
         event: impl FnOnce(u64) -> LogEvent,
     ) {
@@ -362,6 +368,7 @@ impl Inner {
         self.log(event(seconds));
         self.set_wait(Some(Wait {
             reason,
+            condition,
             until: now() + seconds,
         }));
         tokio::select! {
@@ -445,6 +452,7 @@ impl Inner {
         }
         self.set_wait(Some(Wait {
             reason: gate.reason,
+            condition: None,
             until: now() + seconds,
         }));
     }
@@ -491,6 +499,7 @@ impl Inner {
         });
         self.set_wait(Some(Wait {
             reason: WaitReason::Break,
+            condition: Some(pause.condition),
             until: now() + seconds,
         }));
     }

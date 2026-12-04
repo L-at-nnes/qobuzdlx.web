@@ -115,6 +115,9 @@ pub struct Wait {
     pub reason: WaitReason,
     /// When it ends, in Unix seconds.
     pub until: u64,
+    /// For a long break, the limit that started it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub condition: Option<BreakCondition>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
