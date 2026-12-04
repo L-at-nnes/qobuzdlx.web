@@ -460,12 +460,16 @@
 		gap: var(--space-3);
 	}
 
+	.group + .group {
+		padding-top: var(--space-5);
+		border-top: 1px solid var(--line-soft);
+	}
+
 	h3 {
 		font-family: var(--font-ui);
-		font-size: var(--text-sm);
-		font-weight: 600;
-		letter-spacing: 0.01em;
-		color: var(--text-muted);
+		font-size: var(--text-md);
+		font-weight: 650;
+		color: var(--text);
 	}
 
 	.profiles {
