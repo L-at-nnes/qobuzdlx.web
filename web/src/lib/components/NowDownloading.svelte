@@ -46,6 +46,17 @@
 				{#if details}<p class="meta">{details}</p>{/if}
 			</div>
 			<div class="actions">
+				{#if item.url.startsWith('https://')}
+					<Button
+						size="sm"
+						variant="ghost"
+						icon="external-link"
+						label={t('item.open')}
+						href={item.url}
+						target="_blank"
+						rel="noopener noreferrer"
+					/>
+				{/if}
 				<Button size="sm" variant="quiet" icon="skip" onclick={() => api.skip()}>
 					{t('downloads.skipAlbum')}
 				</Button>
