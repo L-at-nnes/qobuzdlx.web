@@ -106,10 +106,11 @@ export const api = {
 
 	// ─── Qobuz session ───
 	session: () => get<SessionInfo>('/api/session'),
-	signIn: (email: string, password: string) =>
-		post<Account>('/api/session/login', { email, password }),
+	signIn: (email: string, password: string, remember: boolean) =>
+		post<Account>('/api/session/login', { email, password, remember }),
 	signInWithToken: (token: string) => post<Account>('/api/session/token', { token }),
 	signOut: () => post<void>('/api/session/logout'),
+	forgetPassword: () => post<void>('/api/session/password/forget'),
 
 	// ─── Catalogue ───
 	search: (kind: SearchKind, query: string, offset = 0, limit = 50) =>

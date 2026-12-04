@@ -46,10 +46,13 @@ export const en = {
 	// ─── Qobuz sign-in ───
 	'signin.title': 'Sign in to Qobuz',
 	'signin.lead':
-		'Use your Qobuz account. The password goes to Qobuz and is not kept; only a session token stays on this server.',
+		'Use your Qobuz account. The password goes to Qobuz; a session token stays on this server, and the password too if you let it renew the session.',
 	'signin.email': 'E-mail address',
 	'signin.password': 'Qobuz password',
 	'signin.submit': 'Sign in',
+	'signin.remember': 'Renew the session by itself',
+	'signin.rememberHint':
+		'Keeps the password, enciphered, on this server, to sign in again when Qobuz ends the session. Without it, an expired session needs you here.',
 	'signin.withToken': 'Use a token instead',
 	'signin.withPassword': 'Use e-mail and password',
 	'signin.token': 'User authentication token',
@@ -557,6 +560,13 @@ export const en = {
 
 	'settings.account': 'Qobuz account',
 	'settings.account.plan': 'Subscription: {plan}',
+	'settings.account.renews':
+		'When Qobuz ends the session, it is renewed by itself with the saved password (enciphered on this server).',
+	'settings.account.doesNotRenew':
+		'No password is kept: when Qobuz ends the session, you have to sign in again.',
+	'settings.account.forgetPassword': 'Forget the saved password',
+	'settings.account.passwordForgotten': 'Password forgotten. The session will not renew itself.',
+	'settings.account.passwordForgetFailed': 'Could not forget the password. Try again.',
 	'settings.account.signOut': 'Sign out of Qobuz',
 	'settings.account.signOutFailed': 'Could not sign out of Qobuz. Try again.',
 	'settings.account.signedOut': 'Signed out of Qobuz.',

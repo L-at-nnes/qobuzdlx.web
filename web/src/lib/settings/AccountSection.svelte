@@ -7,6 +7,19 @@
 	import Section from './Section.svelte';
 
 	let signingOut = $state(false);
+	let forgetting = $state(false);
+
+	async function forgetPassword() {
+		forgetting = true;
+		try {
+			await app.forgetPassword();
+			toast.show(t('settings.account.passwordForgotten'));
+		} catch {
+			toast.error(t('settings.account.passwordForgetFailed'));
+		} finally {
+			forgetting = false;
+		}
+	}
 
 	async function signOut() {
 		signingOut = true;
@@ -29,6 +42,12 @@
 				<span class="meta">{t('settings.account.plan', { plan: app.account.plan })}</span>
 			{/if}
 		</div>
+		<p class="renewal">
+			{app.renewsItself ? t('settings.account.renews') : t('settings.account.doesNotRenew')}
+		</p>
+		{#if app.renewsItself}
+			<div><Button variant="quiet" icon="trash" loading={forgetting} onclick={forgetPassword}>{t('settings.account.forgetPassword')}</Button></div>
+		{/if}
 		<div><Button variant="quiet" icon="logout" loading={signingOut} onclick={signOut}>{t('settings.account.signOut')}</Button></div>
 	{:else}
 		<SignInForm />
@@ -39,6 +58,12 @@
 	.account {
 		display: grid;
 		gap: 2px;
+	}
+
+	.renewal {
+		max-width: 38rem;
+		font-size: var(--text-sm);
+		color: var(--text-muted);
 	}
 
 	.name {

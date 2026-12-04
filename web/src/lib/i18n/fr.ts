@@ -49,10 +49,13 @@ export const fr: Record<Key, Message> = {
 	// ─── Qobuz sign-in ───
 	'signin.title': 'Connexion à Qobuz',
 	'signin.lead':
-		"Utilisez votre compte Qobuz. Le mot de passe est transmis à Qobuz et n'est pas conservé ; seul un jeton de session reste sur ce serveur.",
+		"Utilisez votre compte Qobuz. Le mot de passe est transmis à Qobuz ; un jeton de session reste sur ce serveur, et le mot de passe aussi si vous laissez la session se renouveler.",
 	'signin.email': 'Adresse e-mail',
 	'signin.password': 'Mot de passe Qobuz',
 	'signin.submit': 'Se connecter',
+	'signin.remember': 'Renouveler la session automatiquement',
+	'signin.rememberHint':
+		"Conserve le mot de passe, chiffré, sur ce serveur, pour se reconnecter quand Qobuz met fin à la session. Sans cela, une session expirée vous attend ici.",
 	'signin.withToken': 'Utiliser un jeton',
 	'signin.withPassword': "Utiliser l'e-mail et le mot de passe",
 	'signin.token': "Jeton d'authentification",
@@ -573,6 +576,13 @@ export const fr: Record<Key, Message> = {
 
 	'settings.account': 'Compte Qobuz',
 	'settings.account.plan': 'Abonnement : {plan}',
+	'settings.account.renews':
+		'Quand Qobuz met fin à la session, elle est renouvelée seule avec le mot de passe enregistré (chiffré sur ce serveur).',
+	'settings.account.doesNotRenew':
+		'Aucun mot de passe conservé : quand Qobuz met fin à la session, il faut vous reconnecter.',
+	'settings.account.forgetPassword': 'Oublier le mot de passe enregistré',
+	'settings.account.passwordForgotten': 'Mot de passe oublié. La session ne se renouvellera plus seule.',
+	'settings.account.passwordForgetFailed': "Impossible d'oublier le mot de passe. Réessayez.",
 	'settings.account.signOut': 'Se déconnecter de Qobuz',
 	'settings.account.signOutFailed': 'Impossible de se déconnecter de Qobuz. Réessayez.',
 	'settings.account.signedOut': 'Déconnecté de Qobuz.',

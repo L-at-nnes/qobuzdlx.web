@@ -21,6 +21,8 @@ export interface SessionInfo {
 	account: Account | null;
 	/** A saved session waits for Qobuz to answer: it opens by itself when Qobuz does. */
 	restoring: boolean;
+	/** The password is kept: the session renews itself when Qobuz ends it. */
+	renews_itself: boolean;
 }
 
 // ─── Catalogue ───

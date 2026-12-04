@@ -4,12 +4,14 @@
 	import { app } from '#lib/state/app.svelte.ts';
 	import Button from './Button.svelte';
 	import Icon from './Icon.svelte';
+	import Switch from './Switch.svelte';
 	import TextField from './TextField.svelte';
 
 	let withToken = $state(false);
 	let email = $state('');
 	let password = $state('');
 	let token = $state('');
+	let remember = $state(true);
 	let error = $state('');
 	let busy = $state(false);
 
@@ -40,10 +42,10 @@
 		try {
 			const account = withToken
 				? await api.signInWithToken(token)
-				: await api.signIn(email, password);
+				: await api.signIn(email, password, remember);
 			password = '';
 			token = '';
-			await app.signedIn(account);
+			await app.signedIn(account, !withToken && remember);
 		} catch (failure) {
 			password = '';
 			error = explain(failure);
@@ -92,6 +94,11 @@
 				bind:value={password}
 				{error}
 				required
+			/>
+			<Switch
+				bind:checked={remember}
+				label={t('signin.remember')}
+				hint={t('signin.rememberHint')}
 			/>
 		{/if}
 		<Button type="submit" variant="primary" loading={busy}>

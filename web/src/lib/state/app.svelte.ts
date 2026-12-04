@@ -27,6 +27,8 @@ class AppState {
 	sessionExpired = $state(false);
 	/** A saved session waits for Qobuz to answer: the sign-in screen says it will open by itself. */
 	restoring = $state(false);
+	/** The password is kept, so the session renews itself when Qobuz ends it. */
+	renewsItself = $state(false);
 
 	private retry: ReturnType<typeof setTimeout> | undefined;
 	private watch: ReturnType<typeof setInterval> | undefined;
@@ -76,6 +78,7 @@ class AppState {
 			return;
 		}
 		this.account = session.account;
+		this.renewsItself = session.renews_itself;
 		this.phase = 'ready';
 	}
 
@@ -112,7 +115,7 @@ class AppState {
 			if (this.watch !== watch || this.phase !== 'signed-out') return;
 			this.restoring = session.restoring;
 			if (session.signed_in && session.account) {
-				await this.signedIn(session.account);
+				await this.signedIn(session.account, session.renews_itself);
 			}
 		} catch {
 			// The next round asks again
@@ -128,9 +131,10 @@ class AppState {
 	}
 
 	/** Qobuz accepted a sign-in: the application can be used. */
-	async signedIn(account: Account) {
+	async signedIn(account: Account, renewsItself = false) {
 		clearInterval(this.watch);
 		this.account = account;
+		this.renewsItself = renewsItself;
 		this.sessionExpired = false;
 		this.restoring = false;
 		this.phase = 'ready';
@@ -140,10 +144,17 @@ class AppState {
 	async signOut() {
 		await api.signOut();
 		this.account = null;
+		this.renewsItself = false;
 		this.sessionExpired = false;
 		this.restoring = false;
 		this.phase = 'signed-out';
 		this.watchSession();
+	}
+
+	/** Deletes the saved password: the session no longer renews itself. */
+	async forgetPassword() {
+		await api.forgetPassword();
+		this.renewsItself = false;
 	}
 
 	private expireSession() {
