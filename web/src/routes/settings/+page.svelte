@@ -2,9 +2,11 @@
 	import { ApiError, api } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import { t } from '#lib/i18n/index.svelte.ts';
+	import { page } from '$app/state';
 	import AccountSection from '#lib/settings/AccountSection.svelte';
 	import AdvancedSection from '#lib/settings/AdvancedSection.svelte';
 	import ArtworkSection from '#lib/settings/ArtworkSection.svelte';
+	import DiagnosticsSection from '#lib/settings/DiagnosticsSection.svelte';
 	import GeneralSection from '#lib/settings/GeneralSection.svelte';
 	import RateLimitSection from '#lib/settings/RateLimitSection.svelte';
 	import NamingSection from '#lib/settings/NamingSection.svelte';
@@ -34,6 +36,11 @@
 		{ id: 'account', label: 'settings.account' },
 		{ id: 'diagnostics', label: 'settings.diagnostics' }
 	] as const;
+
+	/** One page per category: the one the address points to, the first when it points to none. */
+	const current = $derived(
+		sections.find((section) => `#${section.id}` === page.url.hash)?.id ?? sections[0].id
+	);
 
 	async function save() {
 		saving = true;
@@ -76,20 +83,32 @@
 <div class="layout">
 	<nav class="sections" aria-label={t('settings.nav')}>
 		{#each sections as section (section.id)}
-			<a href="#{section.id}">{t(section.label)}</a>
+			<a href="#{section.id}" aria-current={current === section.id ? 'page' : undefined}>{t(section.label)}</a>
 		{/each}
 	</nav>
 
 	<div class="forms">
-		<GeneralSection bind:draft />
-		<NamingSection bind:draft />
-		<TagsSection bind:draft />
-		<ArtworkSection bind:draft />
-		<AdvancedSection bind:draft />
-		<RateLimitSection bind:draft />
-		<VpnSection />
-		<SecuritySection />
-		<AccountSection />
+		{#if current === 'general'}
+			<GeneralSection bind:draft />
+		{:else if current === 'naming'}
+			<NamingSection bind:draft />
+		{:else if current === 'tags'}
+			<TagsSection bind:draft />
+		{:else if current === 'artwork'}
+			<ArtworkSection bind:draft />
+		{:else if current === 'advanced'}
+			<AdvancedSection bind:draft />
+		{:else if current === 'rate-limit'}
+			<RateLimitSection bind:draft />
+		{:else if current === 'vpn'}
+			<VpnSection />
+		{:else if current === 'security'}
+			<SecuritySection />
+		{:else if current === 'account'}
+			<AccountSection />
+		{:else}
+			<DiagnosticsSection />
+		{/if}
 	</div>
 </div>
 
@@ -126,7 +145,8 @@
 		text-decoration: none;
 	}
 
-	.sections a:hover {
+	.sections a:hover,
+	.sections a[aria-current='page'] {
 		color: var(--text);
 		background: var(--surface);
 	}
