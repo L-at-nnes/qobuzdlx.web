@@ -93,11 +93,18 @@ impl Client {
             ("intent", "stream".to_owned()),
         ];
 
-        let auth = Auth::User {
-            app_id: &session.app.app_id,
-            token: &session.user_auth_token,
-        };
-        let result = self.get_json("track/getFileUrl", &params, auth).await;
+        let result = self
+            .with_renewal(|session| {
+                let params = &params;
+                async move {
+                    let auth = Auth::User {
+                        app_id: &session.app.app_id,
+                        token: &session.user_auth_token,
+                    };
+                    self.get_json("track/getFileUrl", params, auth).await
+                }
+            })
+            .await;
         if let Err(Error::Api {
             status: wreq::StatusCode::BAD_REQUEST | wreq::StatusCode::FORBIDDEN,
             message,

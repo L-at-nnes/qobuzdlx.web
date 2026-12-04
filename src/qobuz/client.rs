@@ -8,6 +8,7 @@ use wreq::{Response, StatusCode};
 
 use super::error::is_transient_status;
 use super::profile::{self, Kind};
+use super::vault::Login;
 use super::{AppCredentials, Error, Session, SessionEvent};
 
 /// Result of a call to Qobuz.
@@ -82,6 +83,10 @@ struct Inner {
     config: ClientConfig,
     session: RwLock<Option<Session>>,
     refused_app: Mutex<Option<AppCredentials>>,
+    /// What signs in again when Qobuz ends the session, if the user allowed it to be kept.
+    login: Mutex<Option<Login>>,
+    /// One renewal at a time: the calls that meet the same refusal wait for the first one's answer.
+    renewal: tokio::sync::Mutex<()>,
     events: broadcast::Sender<SessionEvent>,
 }
 
@@ -133,6 +138,8 @@ impl Client {
                 config,
                 session: RwLock::new(None),
                 refused_app: Mutex::default(),
+                login: Mutex::default(),
+                renewal: tokio::sync::Mutex::new(()),
                 events,
             }),
         }
@@ -181,6 +188,23 @@ impl Client {
             .take()
     }
 
+    /// The login kept to renew the session, if there is one.
+    pub(super) fn login(&self) -> Option<Login> {
+        self.inner
+            .login
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    pub(super) fn set_login(&self, login: Option<Login>) {
+        *self
+            .inner
+            .login
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = login;
+    }
+
     /// Starts a session. Whoever listens is told, so that what waited for one can resume.
     pub fn start_session(&self, session: Session) {
         *self
@@ -227,14 +251,59 @@ impl Client {
         endpoint: &str,
         params: &[(&str, String)],
     ) -> Result<T> {
-        let session = self.session().ok_or(Error::NotSignedIn)?;
-        let auth = Auth::User {
-            app_id: &session.app.app_id,
-            token: &session.user_auth_token,
-        };
-
-        let result = self.get_json(endpoint, params, auth).await;
+        let result = self
+            .with_renewal(|session| async move {
+                let auth = Auth::User {
+                    app_id: &session.app.app_id,
+                    token: &session.user_auth_token,
+                };
+                self.get_json(endpoint, params, auth).await
+            })
+            .await;
         self.announce_rejection(result)
+    }
+
+    /// Runs a call as the signed-in user. When Qobuz answers 401 and a login was kept, the session
+    /// is renewed and the call made once more: the caller never learns the token had expired.
+    pub(super) async fn with_renewal<T, F, Fut>(&self, call: F) -> Result<T>
+    where
+        F: Fn(Session) -> Fut,
+        Fut: std::future::Future<Output = Result<T>>,
+    {
+        let session = self.session().ok_or(Error::NotSignedIn)?;
+        let rejected = session.user_auth_token.clone();
+        match call(session).await {
+            Err(error) if error.is_unauthorized() && self.renew_session(&rejected).await => {
+                let renewed = self.session().ok_or(Error::NotSignedIn)?;
+                call(renewed).await
+            }
+            other => other,
+        }
+    }
+
+    /// Replaces the session whose token `rejected` Qobuz refused, with the login kept for that.
+    /// Whether the session is good again.
+    pub(super) async fn renew_session(&self, rejected: &str) -> bool {
+        let _alone = self.inner.renewal.lock().await;
+        // A call that met the same refusal may have renewed it while this one waited
+        let Some(current) = self.session() else {
+            return false;
+        };
+        if current.user_auth_token != rejected {
+            return true;
+        }
+        match self.sign_in_stored(&current.app).await {
+            Some(Ok(session)) => {
+                tracing::info!("the Qobuz session expired and was renewed");
+                self.start_session(session);
+                true
+            }
+            Some(Err(error)) => {
+                tracing::warn!(%error, "the Qobuz session could not be renewed");
+                false
+            }
+            None => false,
+        }
     }
 
     /// A 401 means the token is no longer valid: it is announced before the error goes on.

@@ -16,6 +16,7 @@ pub fn routes() -> Router<AppState> {
         .route("/session/login", post(login))
         .route("/session/token", post(login_with_token))
         .route("/session/logout", post(logout))
+        .route("/session/password/forget", post(forget_password))
 }
 
 #[derive(Serialize)]
@@ -24,6 +25,8 @@ struct Current {
     account: Option<Account>,
     /// A saved session waits for Qobuz to answer: it opens by itself when Qobuz does.
     restoring: bool,
+    /// The password is kept, so the session renews itself when Qobuz ends it.
+    renews_itself: bool,
 }
 
 async fn current(State(state): State<AppState>) -> Json<Current> {
@@ -32,6 +35,7 @@ async fn current(State(state): State<AppState>) -> Json<Current> {
         signed_in: account.is_some(),
         account,
         restoring: state.sessions.is_restoring(),
+        renews_itself: state.sessions.renews_itself(),
     })
 }
 
@@ -39,6 +43,9 @@ async fn current(State(state): State<AppState>) -> Json<Current> {
 struct Credentials {
     email: String,
     password: String,
+    /// Keep the password (enciphered) to renew the session when Qobuz ends it.
+    #[serde(default)]
+    remember: bool,
 }
 
 async fn login(
@@ -52,12 +59,18 @@ async fn login(
             "an e-mail address and a password are needed",
         ));
     }
-    state
+    let account = state
         .sessions
         .sign_in(email, &credentials.password)
         .await
-        .map(Json)
-        .map_err(|error| sign_in_error(error, "wrong_credentials"))
+        .map_err(|error| sign_in_error(error, "wrong_credentials"))?;
+    // What was kept for an earlier sign-in is replaced, or dropped when the user did not ask for it
+    if credentials.remember {
+        state.sessions.remember_login(email, &credentials.password);
+    } else {
+        state.sessions.forget_login();
+    }
+    Ok(Json(account))
 }
 
 #[derive(Deserialize)]
@@ -82,6 +95,11 @@ async fn login_with_token(
 
 async fn logout(State(state): State<AppState>) -> StatusCode {
     state.sessions.sign_out();
+    StatusCode::NO_CONTENT
+}
+
+async fn forget_password(State(state): State<AppState>) -> StatusCode {
+    state.sessions.forget_login();
     StatusCode::NO_CONTENT
 }
 

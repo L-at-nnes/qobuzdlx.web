@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
 
+use super::vault::{Login, Vault};
 use super::{Account, AppCredentials, Client, Error, Session, SessionCheck, SessionEvent};
 use crate::storage::{Access, JsonFile};
 
@@ -43,11 +44,13 @@ pub enum Restored {
 
 /// Who is signed in to Qobuz, and the session kept on disk so that a restart does not sign anyone out.
 ///
-/// The session holds the token of the account: it is kept in a file only its owner can read.
+/// The session holds the token of the account: it is kept in a file only its owner can read. The
+/// password, when the user let it be kept so that an expired session renews itself, is enciphered.
 #[derive(Debug)]
 pub struct Sessions {
     client: Client,
     file: JsonFile,
+    vault: Vault,
     credentials_file: JsonFile,
     credentials: Mutex<CredentialsCache>,
     /// A saved session waits for Qobuz to answer about it.
@@ -62,9 +65,12 @@ impl Sessions {
             app: credentials_file.load(),
             last_failure: None,
         });
+        let vault = Vault::new(config_dir);
+        client.set_login(vault.load());
         Self {
             client,
             file: JsonFile::new(config_dir.join(FILE_NAME), Access::OwnerOnly),
+            vault,
             credentials_file,
             credentials,
             restoring: AtomicBool::new(false),
@@ -75,6 +81,15 @@ impl Sessions {
     #[must_use]
     pub fn with_credentials(mut self, credentials: AppCredentials) -> Self {
         self.credentials.get_mut().app = Some(credentials);
+        self
+    }
+
+    /// Keeps the saved password's key with the operator instead of beside it (`SECRET_KEY`): a
+    /// copy of the configuration folder then holds nothing that opens it.
+    #[must_use]
+    pub fn with_secret(mut self, secret: &str) -> Self {
+        self.vault = self.vault.with_secret(secret);
+        self.client.set_login(self.vault.load());
         self
     }
 
@@ -132,11 +147,38 @@ impl Sessions {
         Ok(self.open(session))
     }
 
-    /// Signs in with a token taken from the web player.
+    /// Signs in with a token taken from the web player. There is no password to renew it with: the
+    /// one kept for an earlier sign-in belongs to someone else, perhaps.
     pub async fn sign_in_with_token(&self, token: &str) -> Result<Account, SignInError> {
         let app = self.app_credentials().await?;
         let session = self.client.sign_in_with_token(&app, token.trim()).await?;
+        self.forget_login();
         Ok(self.open(session))
+    }
+
+    /// Keeps the login of the account that just signed in, so that the session renews itself when
+    /// Qobuz ends it. The password is enciphered on the disk.
+    pub fn remember_login(&self, email: &str, password: &str) {
+        let login = Login {
+            email: email.to_owned(),
+            password: password.to_owned(),
+        };
+        if let Err(error) = self.vault.save(&login) {
+            tracing::warn!(%error, "the password could not be saved: it is kept until the next start only");
+        }
+        self.client.set_login(Some(login));
+    }
+
+    /// Forgets the saved password: the session will not renew itself any more.
+    pub fn forget_login(&self) {
+        self.vault.forget();
+        self.client.set_login(None);
+    }
+
+    /// Whether the session renews itself when Qobuz ends it.
+    #[must_use]
+    pub fn renews_itself(&self) -> bool {
+        self.client.login().is_some()
     }
 
     /// Opens the session and keeps it.
@@ -152,6 +194,7 @@ impl Sessions {
     /// Ends the session and forgets it.
     pub fn sign_out(&self) {
         self.forget();
+        self.forget_login();
         self.client.end_session();
     }
 
@@ -191,6 +234,19 @@ impl Sessions {
                     return Restored::Resumed;
                 }
                 SessionCheck::Rejected => {
+                    // The password, if kept, makes a new token: nobody has to be there for it
+                    match self.client.sign_in_stored(&session.app).await {
+                        Some(Ok(renewed)) => {
+                            self.open(renewed);
+                            self.restoring.store(false, Ordering::SeqCst);
+                            tracing::info!("the saved Qobuz session had expired and was renewed");
+                            return Restored::Resumed;
+                        }
+                        // Still kept: what failed was not the password (a network, a block)
+                        Some(Err(_)) if self.renews_itself() => return Restored::Unreachable,
+                        Some(Err(_)) => self.vault.forget(),
+                        None => {}
+                    }
                     self.forget();
                     tracing::warn!("the saved Qobuz session was refused: a sign-in is needed");
                     return Restored::Refused;
@@ -217,13 +273,26 @@ impl Sessions {
         Restored::Unreachable
     }
 
-    /// Forgets the saved session when Qobuz refuses it while it is in use. Runs until the process
-    /// ends.
-    pub async fn forget_when_refused(&self) {
+    /// Keeps the saved session in step with the live one: a renewed token replaces the old one on
+    /// the disk, and a refused session is forgotten. Runs until the process ends.
+    pub async fn follow_session(&self) {
         let mut events = self.client.subscribe();
         loop {
             match events.recv().await {
-                Ok(SessionEvent::Rejected) => self.forget(),
+                Ok(SessionEvent::Started) => {
+                    if let Some(session) = self.client.session()
+                        && let Err(error) = self.file.save(&session)
+                    {
+                        tracing::warn!(%error, "the session could not be saved: it ends with this run");
+                    }
+                }
+                Ok(SessionEvent::Rejected) => {
+                    self.forget();
+                    // A password Qobuz refused as wrong was dropped from memory: drop it from the disk
+                    if !self.renews_itself() {
+                        self.vault.forget();
+                    }
+                }
                 Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
             }

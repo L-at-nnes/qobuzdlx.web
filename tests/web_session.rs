@@ -193,3 +193,49 @@ async fn a_locked_application_gives_no_access_to_the_qobuz_account() {
     assert_eq!(logout.status, 401);
     assert!(app.state.client.is_signed_in(), "nothing was signed out");
 }
+
+#[tokio::test]
+async fn the_password_is_kept_only_when_the_user_asks_for_it() {
+    let app = TestApp::start().await;
+    let browser = app.browser();
+    browser.post("/api/session/logout", json!({})).await;
+    app.catalogue.server.on_json(
+        "/api/user/login",
+        json!({ "user_auth_token": "the-token", "user": { "id": 7 } }),
+    );
+    let kept = || app.config.path().join("login.json").exists();
+
+    browser
+        .post(
+            "/api/session/login",
+            json!({ "email": "ada@example.com", "password": "p@ss" }),
+        )
+        .await;
+    assert!(!kept());
+    assert_eq!(
+        browser.get("/api/session").await.json()["renews_itself"],
+        false
+    );
+
+    browser
+        .post(
+            "/api/session/login",
+            json!({ "email": "ada@example.com", "password": "p@ss", "remember": true }),
+        )
+        .await;
+    assert!(kept());
+    assert_eq!(
+        browser.get("/api/session").await.json()["renews_itself"],
+        true
+    );
+
+    let answer = browser
+        .post("/api/session/password/forget", json!({}))
+        .await;
+    assert_eq!(answer.status, 204);
+    assert!(!kept());
+    assert_eq!(
+        browser.get("/api/session").await.json()["renews_itself"],
+        false
+    );
+}

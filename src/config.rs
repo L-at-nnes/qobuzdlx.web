@@ -49,6 +49,9 @@ pub struct RuntimeConfig {
     /// The proxy of that `gluetun` (`GLUETUN_PROXY`), on the same host as its control server
     /// unless given.
     pub gluetun_proxy: Option<String>,
+    /// Key that enciphers the saved Qobuz password (`SECRET_KEY`). Without one, a key is drawn and
+    /// kept in the configuration folder; with one, it is nowhere on the disk.
+    pub secret_key: Option<String>,
 }
 
 impl RuntimeConfig {
@@ -99,6 +102,7 @@ impl RuntimeConfig {
                 .is_some_and(|value| value.eq_ignore_ascii_case("true")),
             gluetun_url: non_empty("GLUETUN_URL"),
             gluetun_proxy: non_empty("GLUETUN_PROXY"),
+            secret_key: non_empty("SECRET_KEY"),
         })
     }
 }
@@ -127,6 +131,19 @@ mod tests {
         .unwrap();
         assert_eq!(named.gluetun_url.as_deref(), Some("http://gluetun:8000"));
         assert_eq!(named.gluetun_proxy.as_deref(), Some("http://gluetun:8888"));
+    }
+
+    #[test]
+    fn the_key_of_the_saved_password_is_optional() {
+        assert_eq!(config(&[]).unwrap().secret_key, None);
+        assert_eq!(config(&[("SECRET_KEY", "")]).unwrap().secret_key, None);
+        assert_eq!(
+            config(&[("SECRET_KEY", "a long phrase")])
+                .unwrap()
+                .secret_key
+                .as_deref(),
+            Some("a long phrase")
+        );
     }
 
     #[test]

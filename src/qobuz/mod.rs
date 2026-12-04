@@ -12,6 +12,7 @@ mod reach;
 mod session;
 mod sessions;
 mod signing;
+mod vault;
 
 pub use auth::SessionCheck;
 pub use catalogue::FavoriteKind;

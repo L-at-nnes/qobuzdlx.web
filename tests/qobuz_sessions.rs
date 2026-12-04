@@ -336,7 +336,7 @@ async fn a_session_refused_while_in_use_is_forgotten_too() {
     sessions.restore(1, Duration::ZERO).await;
     let watcher = {
         let sessions = Arc::clone(&sessions);
-        tokio::spawn(async move { sessions.forget_when_refused().await })
+        tokio::spawn(async move { sessions.follow_session().await })
     };
     tokio::task::yield_now().await;
     server.on("/api/track/get", |_| Reply::error(401, "expired"));
@@ -352,4 +352,213 @@ async fn a_session_refused_while_in_use_is_forgotten_too() {
     }
     assert!(!saved(&directory).exists());
     watcher.abort();
+}
+
+// ─── Renewing the session with the saved password ───
+
+/// Sessions and the client they drive, which is the one that makes the calls.
+fn sessions_and_client(
+    server: &FakeServer,
+    directory: &TempDir,
+) -> (Sessions, qobuzdlx::qobuz::Client) {
+    let client = server.client();
+    let sessions = Sessions::new(client.clone(), directory.path()).with_credentials(app());
+    (sessions, client)
+}
+
+fn track_fixture() -> serde_json::Value {
+    serde_json::from_str(include_str!("fixtures/qobuz/track_get.json")).unwrap()
+}
+
+/// A login that gives a new token each time: `token-1`, `token-2`, ...
+fn numbered_tokens(server: &FakeServer) {
+    let logins = std::sync::atomic::AtomicUsize::new(0);
+    server.on("/api/user/login", move |_| {
+        let number = logins.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        Reply::json(json!({
+            "user_auth_token": format!("token-{number}"),
+            "user": { "id": 7, "display_name": "Ada" },
+        }))
+    });
+}
+
+fn only_the_second_token_works(server: &FakeServer) {
+    server.on("/api/track/get", |call| {
+        if call.headers["x-user-auth-token"] == "token-2" {
+            Reply::json(track_fixture())
+        } else {
+            Reply::error(401, "expired")
+        }
+    });
+}
+
+#[tokio::test]
+async fn an_expired_token_is_renewed_with_the_saved_password_and_the_call_goes_through() {
+    let server = FakeServer::start().await;
+    numbered_tokens(&server);
+    only_the_second_token_works(&server);
+    let directory = TempDir::new().unwrap();
+    let (sessions, client) = sessions_and_client(&server, &directory);
+    sessions.sign_in("ada@example.com", "p@ss").await.unwrap();
+    sessions.remember_login("ada@example.com", "p@ss");
+
+    let track = client.track(7).await;
+
+    assert!(track.is_ok(), "{track:?}");
+    assert_eq!(server.count("/api/user/login"), 2);
+    assert_eq!(client.session().unwrap().user_auth_token, "token-2");
+    let second_login = &server.calls_to("/api/user/login")[1];
+    assert_eq!(second_login.form_value("email"), "ada@example.com");
+    assert_eq!(second_login.form_value("password"), "p@ss");
+}
+
+#[tokio::test]
+async fn calls_that_meet_the_same_expiry_renew_the_session_once() {
+    let server = FakeServer::start().await;
+    numbered_tokens(&server);
+    only_the_second_token_works(&server);
+    let directory = TempDir::new().unwrap();
+    let (sessions, client) = sessions_and_client(&server, &directory);
+    sessions.sign_in("ada@example.com", "p@ss").await.unwrap();
+    sessions.remember_login("ada@example.com", "p@ss");
+
+    let (first, second, third) = tokio::join!(client.track(7), client.track(7), client.track(7));
+
+    assert!(first.is_ok() && second.is_ok() && third.is_ok());
+    assert_eq!(
+        server.count("/api/user/login"),
+        2,
+        "one sign-in, one renewal"
+    );
+}
+
+#[tokio::test]
+async fn without_a_saved_password_an_expired_token_is_refused_as_before() {
+    let server = FakeServer::start().await;
+    numbered_tokens(&server);
+    only_the_second_token_works(&server);
+    let directory = TempDir::new().unwrap();
+    let (sessions, client) = sessions_and_client(&server, &directory);
+    sessions.sign_in("ada@example.com", "p@ss").await.unwrap();
+
+    let track = client.track(7).await;
+
+    assert!(track.is_err_and(|error| error.is_unauthorized()));
+    assert_eq!(server.count("/api/user/login"), 1);
+}
+
+#[tokio::test]
+async fn a_password_qobuz_no_longer_accepts_is_forgotten() {
+    let server = FakeServer::start().await;
+    let logins = std::sync::atomic::AtomicUsize::new(0);
+    server.on("/api/user/login", move |_| {
+        if logins.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+            Reply::json(json!({ "user_auth_token": "token-1", "user": { "id": 7 } }))
+        } else {
+            Reply::error(401, "Invalid username/email and password combination")
+        }
+    });
+    only_the_second_token_works(&server);
+    let directory = TempDir::new().unwrap();
+    let (sessions, client) = sessions_and_client(&server, &directory);
+    let sessions = Arc::new(sessions);
+    sessions.sign_in("ada@example.com", "p@ss").await.unwrap();
+    sessions.remember_login("ada@example.com", "p@ss");
+    let watcher = {
+        let sessions = Arc::clone(&sessions);
+        tokio::spawn(async move { sessions.follow_session().await })
+    };
+    tokio::task::yield_now().await;
+
+    let track = client.track(7).await;
+
+    assert!(track.is_err_and(|error| error.is_unauthorized()));
+    assert!(!sessions.renews_itself());
+    for _ in 0..100 {
+        if !directory.path().join("login.json").exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(!directory.path().join("login.json").exists());
+    watcher.abort();
+}
+
+#[tokio::test]
+async fn a_saved_session_that_expired_is_renewed_at_start_up() {
+    let server = FakeServer::start().await;
+    numbered_tokens(&server);
+    let directory = TempDir::new().unwrap();
+    let (first, _) = sessions_and_client(&server, &directory);
+    first.sign_in("ada@example.com", "p@ss").await.unwrap();
+    first.remember_login("ada@example.com", "p@ss");
+    server.on("/api/user/get", |call| {
+        if call.headers["x-user-auth-token"] == "token-1" {
+            Reply::error(401, "expired")
+        } else {
+            Reply::json(json!({ "id": 7 }))
+        }
+    });
+
+    let (next_run, client) = sessions_and_client(&server, &directory);
+    let restored = next_run.restore(1, Duration::ZERO).await;
+
+    assert_eq!(restored, Restored::Resumed);
+    assert_eq!(client.session().unwrap().user_auth_token, "token-2");
+    assert!(next_run.renews_itself());
+}
+
+#[tokio::test]
+async fn the_saved_password_is_still_there_after_a_restart_and_is_not_readable() {
+    let server = FakeServer::start().await;
+    login_works(&server);
+    let directory = TempDir::new().unwrap();
+    let first = sessions(&server, &directory);
+    first
+        .sign_in("ada@example.com", "p@ss-unique-123")
+        .await
+        .unwrap();
+    first.remember_login("ada@example.com", "p@ss-unique-123");
+
+    assert!(sessions(&server, &directory).renews_itself());
+    for entry in std::fs::read_dir(directory.path()).unwrap().flatten() {
+        let content = std::fs::read_to_string(entry.path()).unwrap_or_default();
+        assert!(!content.contains("p@ss-unique-123"), "{:?}", entry.path());
+    }
+}
+
+#[tokio::test]
+async fn signing_out_or_in_with_a_token_forgets_the_saved_password() {
+    let server = FakeServer::start().await;
+    login_works(&server);
+    server.on_json("/api/user/get", json!({ "id": 7 }));
+    let directory = TempDir::new().unwrap();
+    let (sessions, _) = sessions_and_client(&server, &directory);
+    sessions.sign_in("ada@example.com", "p@ss").await.unwrap();
+
+    sessions.remember_login("ada@example.com", "p@ss");
+    sessions.sign_out();
+    assert!(!sessions.renews_itself());
+    assert!(!directory.path().join("login.json").exists());
+
+    sessions.remember_login("ada@example.com", "p@ss");
+    sessions.sign_in_with_token("a-token").await.unwrap();
+    assert!(!sessions.renews_itself());
+    assert!(!directory.path().join("login.json").exists());
+}
+
+#[tokio::test]
+async fn a_key_from_the_operator_leaves_no_key_on_the_disk() {
+    let server = FakeServer::start().await;
+    let directory = TempDir::new().unwrap();
+    let sessions = sessions(&server, &directory).with_secret("a long phrase");
+
+    sessions.remember_login("ada@example.com", "p@ss");
+
+    assert!(directory.path().join("login.json").exists());
+    assert!(!directory.path().join("vault-key.json").exists());
+    let reopened = Sessions::new(server.client(), directory.path()).with_secret("a long phrase");
+    assert!(reopened.renews_itself());
+    let without = Sessions::new(server.client(), directory.path());
+    assert!(!without.renews_itself());
 }

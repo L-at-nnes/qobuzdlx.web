@@ -101,6 +101,12 @@ async fn run() -> anyhow::Result<()> {
         ),
     );
 
+    let sessions = Sessions::new(client.clone(), &config.config_dir);
+    let sessions = match config.secret_key.as_deref() {
+        Some(secret) => sessions.with_secret(secret),
+        None => sessions,
+    };
+
     let state = AppState::new(Shared {
         version: VERSION,
         config_dir: config.config_dir.clone(),
@@ -108,7 +114,7 @@ async fn run() -> anyhow::Result<()> {
         access,
         gate: Gate::default(),
         tokens: Tokens::open(&config.config_dir),
-        sessions: Sessions::new(client.clone(), &config.config_dir),
+        sessions,
         client,
         settings,
         downloads,
@@ -141,7 +147,7 @@ fn restore_session(state: &AppState) {
     let state = Arc::new(state.clone());
 
     let watcher = Arc::clone(&state);
-    tokio::spawn(async move { watcher.sessions.forget_when_refused().await });
+    tokio::spawn(async move { watcher.sessions.follow_session().await });
 
     tokio::spawn(async move {
         let mut series = 0_usize;

@@ -66,6 +66,25 @@ impl Client {
         })
     }
 
+    /// Signs in again with the login that was kept, for the app that issued the lost token.
+    ///
+    /// `None` when no login was kept. A login Qobuz refuses as wrong (the password changed) is
+    /// forgotten: trying it again at each expiry would only add failed attempts to the account.
+    pub(super) async fn sign_in_stored(&self, app: &AppCredentials) -> Option<Result<Session>> {
+        let login = self.login()?;
+        let result = self.sign_in(app, &login.email, &login.password).await;
+        if let Err(error) = &result
+            && matches!(
+                error.status().map(|status| status.as_u16()),
+                Some(400 | 401)
+            )
+        {
+            tracing::warn!("Qobuz refused the saved password: it is forgotten");
+            self.set_login(None);
+        }
+        Some(result)
+    }
+
     /// Asks Qobuz whether a saved session is still valid.
     pub async fn verify_session(&self, session: &Session) -> SessionCheck {
         let check = self.fetch_user_once(&session.app.app_id, &session.user_auth_token);
