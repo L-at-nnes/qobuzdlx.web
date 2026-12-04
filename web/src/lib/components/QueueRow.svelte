@@ -48,6 +48,17 @@
 		</div>
 
 		<div class="actions">
+			{#if item.url.startsWith('https://')}
+				<Button
+					size="sm"
+					variant="ghost"
+					icon="external-link"
+					label={t('item.open')}
+					href={item.url}
+					target="_blank"
+					rel="noopener noreferrer"
+				/>
+			{/if}
 			{#if item.status === 'pending'}
 				<Button size="sm" variant="ghost" icon="arrow-up" label={t('item.moveUp')} disabled={first} onclick={() => api.move(item.id, -1)} />
 				<Button size="sm" variant="ghost" icon="arrow-down" label={t('item.moveDown')} disabled={last} onclick={() => api.move(item.id, 1)} />

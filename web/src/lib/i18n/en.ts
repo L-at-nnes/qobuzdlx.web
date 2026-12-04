@@ -227,6 +227,7 @@ export const en = {
 	'item.counts': '{downloaded} downloaded, {already_there} already there, {unavailable} unavailable, {failed} failed',
 	'item.retry': 'Download again',
 	'item.retryFailures': 'Retry what failed',
+	'item.open': 'Open on Qobuz in a new tab',
 	'item.moveUp': 'Move up',
 	'item.moveDown': 'Move down',
 	'item.failures': {

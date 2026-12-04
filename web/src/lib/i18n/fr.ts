@@ -232,6 +232,7 @@ export const fr: Record<Key, Message> = {
 	'item.counts': '{downloaded} téléchargées, {already_there} déjà présentes, {unavailable} indisponibles, {failed} en échec',
 	'item.retry': 'Télécharger à nouveau',
 	'item.retryFailures': 'Relancer ce qui a échoué',
+	'item.open': 'Ouvrir sur Qobuz dans un nouvel onglet',
 	'item.moveUp': 'Monter',
 	'item.moveDown': 'Descendre',
 	'item.failures': {

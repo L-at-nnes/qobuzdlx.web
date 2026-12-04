@@ -8,6 +8,8 @@
 			'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
 		settings:
 			'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+		'external-link':
+			'<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
 		check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
 		x: '<path d="M6 6l12 12M18 6 6 18"/>',
 		'chevron-down': '<path d="m6 9 6 6 6-6"/>',

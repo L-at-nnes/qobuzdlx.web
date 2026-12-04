@@ -14,6 +14,8 @@
 		/** Makes it a link that looks like a button (a file to download, a page). */
 		href?: string;
 		download?: boolean;
+		target?: string;
+		rel?: string;
 		children?: Snippet;
 	}
 
