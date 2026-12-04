@@ -437,7 +437,8 @@ export const fr: Record<Key, Message> = {
 	'settings.rate.profile.patient.scope': 'Des milliers de liens',
 	'settings.rate.profile.figures': 'Pause tous les {albums} albums, {from} à {to} min',
 	'settings.rate.profiles.hint': 'Un point de départ règle les attentes, les pauses, le plafond horaire et le nombre de téléchargements simultanés.',
-	'settings.rate.custom': 'Cadence personnalisée.',
+	'settings.rate.custom': 'Personnalisé',
+	'settings.rate.custom.scope': 'Vos propres réglages',
 	'settings.rate.waits': 'Petites attentes',
 	'settings.rate.tracks': 'Avant chaque piste',
 	'settings.rate.tracks.hint':

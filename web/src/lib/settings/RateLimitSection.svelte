@@ -298,10 +298,13 @@
 					</span>
 				</button>
 			{/each}
+			<!-- Shown as chosen as soon as a setting leaves every starting point: there is nothing to apply -->
+			<button type="button" class="profile" aria-pressed={custom}>
+				<span class="name">{t('settings.rate.custom')}</span>
+				<span class="scope">{t('settings.rate.custom.scope')}</span>
+			</button>
 		</div>
-		<p class="muted hint">
-			{custom ? t('settings.rate.custom') : t('settings.rate.profiles.hint')}
-		</p>
+		<p class="muted hint">{t('settings.rate.profiles.hint')}</p>
 	</div>
 
 	<div class="group">

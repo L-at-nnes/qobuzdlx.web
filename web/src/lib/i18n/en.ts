@@ -424,7 +424,8 @@ export const en = {
 	'settings.rate.profile.patient.scope': 'Thousands of links',
 	'settings.rate.profile.figures': 'Break every {albums} albums, {from} to {to} min',
 	'settings.rate.profiles.hint': 'A starting point sets the waits, breaks, hourly track limit and number of simultaneous downloads.',
-	'settings.rate.custom': 'Custom pace.',
+	'settings.rate.custom': 'Custom',
+	'settings.rate.custom.scope': 'Your own settings',
 	'settings.rate.waits': 'Short waits',
 	'settings.rate.tracks': 'Before each track',
 	'settings.rate.tracks.hint':
