@@ -9,7 +9,7 @@ A self-hosted web application that searches Qobuz and downloads what your subscr
   <img src="docs/screenshots/search-light.png" alt="Searching Beethoven symphonies, results as rows with their quality" width="880">
 </p>
 
-https://github.com/user-attachments/assets/ebbc6989-e24c-49a2-a0ab-a7ee5b4c7470
+https://github.com/user-attachments/assets/aac6d955-fa88-41eb-afc6-641508b3a3be
 
 <br>
 
