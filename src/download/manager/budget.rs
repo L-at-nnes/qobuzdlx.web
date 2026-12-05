@@ -108,6 +108,14 @@ impl Budget {
         (tracks >= 80).then(|| Duration::from_secs(wait))
     }
 
+    /// How many tracks were written in the `seconds` before `now`.
+    pub(super) fn tracks_within(&self, now: u64, seconds: u64) -> u32 {
+        self.entries
+            .iter()
+            .filter(|entry| entry.at + seconds > now)
+            .fold(0_u32, |count, entry| count.saturating_add(entry.tracks))
+    }
+
     pub(super) fn next_reset(&self, now: u64) -> Option<u64> {
         self.entries
             .iter()
@@ -165,6 +173,19 @@ mod tests {
         assert_eq!(budget.used(6_000), 5 * GB);
         assert_eq!(budget.used(1_000 + WINDOW), 2 * GB, "the first has left");
         assert_eq!(budget.used(5_000 + WINDOW), 0);
+    }
+
+    #[test]
+    fn tracks_are_counted_over_the_period_asked_for() {
+        let directory = TempDir::new().unwrap();
+        let mut budget = Budget::load(directory.path());
+        budget.record(1_000, GB);
+        budget.record(10_000, GB);
+        budget.record(10_030, GB);
+
+        assert_eq!(budget.tracks_within(10_100, 3_600), 2);
+        assert_eq!(budget.tracks_within(10_100, WINDOW), 3);
+        assert_eq!(budget.tracks_within(10_100, 10), 0);
     }
 
     #[test]

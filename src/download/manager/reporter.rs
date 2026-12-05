@@ -20,6 +20,9 @@ pub(super) struct ItemReporter {
     pub(super) detail: LogDetail,
     /// The folders that received a file, for the extensions told when the item ends.
     pub(super) folders: Mutex<BTreeSet<PathBuf>>,
+    /// The tracks left alone and failed that the statistics already know of: what an item
+    /// reports is a running total.
+    pub(super) counted: Mutex<(u32, usize)>,
 }
 
 /// A track that has just started: nothing received yet.
@@ -136,7 +139,15 @@ impl Reporter for ItemReporter {
             track.percent = update.percent;
             track.bytes_per_second = update.bytes_per_second;
         }
+        let speed = state
+            .progress
+            .tracks
+            .iter()
+            .map(|known| known.bytes_per_second)
+            .sum();
         self.inner.progress_changed(&mut state, false);
+        drop(state);
+        self.inner.count_transfer(speed);
     }
 
     fn track_transfer(&self, index: usize, update: Update) {
@@ -150,12 +161,21 @@ impl Reporter for ItemReporter {
             track.percent = update.percent;
             track.bytes_per_second = update.bytes_per_second;
         }
+        let speed = state
+            .progress
+            .tracks
+            .iter()
+            .map(|known| known.bytes_per_second)
+            .sum();
         self.inner.progress_changed(&mut state, false);
+        drop(state);
+        self.inner.count_transfer(speed);
     }
 
     fn track_saved(&self, saved: TrackSaved) {
         let bytes = std::fs::metadata(&saved.path).map_or(0, |file| file.len());
-        self.inner.count_saved(&saved.album_id, bytes);
+        self.inner
+            .count_saved(&saved.album_id, bytes, &saved.quality);
         if let Some(item) = locked(&self.inner.state).queue.get_mut(&self.item_id) {
             item.bytes = item.bytes.saturating_add(bytes);
         }
@@ -204,6 +224,20 @@ impl Reporter for ItemReporter {
     }
 
     fn outcome(&self, outcome: &Outcome) {
+        {
+            let mut counted = self
+                .counted
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let skipped = outcome.skipped.saturating_sub(counted.0);
+            let failed = outcome.failures.len().saturating_sub(counted.1);
+            *counted = (
+                outcome.skipped.max(counted.0),
+                outcome.failures.len().max(counted.1),
+            );
+            self.inner
+                .count_unwritten(skipped, u32::try_from(failed).unwrap_or(u32::MAX));
+        }
         if let Some(item) = locked(&self.inner.state).queue.get_mut(&self.item_id) {
             outcome.write_to(item);
         }

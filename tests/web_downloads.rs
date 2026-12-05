@@ -766,3 +766,54 @@ async fn the_queue_sent_to_the_page_leaves_out_what_only_the_server_needs() {
     assert!(queue[0].get("playlist_entries").is_none(), "{}", queue[0]);
     assert!(queue[0].get("only_track_ids").is_none(), "{}", queue[0]);
 }
+
+#[tokio::test]
+async fn the_statistics_start_empty_and_follow_what_is_downloaded() {
+    let app = TestApp::start().await;
+    add_one(&app);
+    app.state
+        .settings
+        .update(|settings| settings.rate_limit.daily_limit_gb = 2)
+        .unwrap();
+    let browser = app.browser();
+
+    let empty = browser.get("/api/stats").await.json();
+    assert_eq!(empty["all"]["tracks"], 0);
+    assert_eq!(empty["since"], json!(null));
+    assert_eq!(empty["hourly"].as_array().unwrap().len(), 24);
+    assert_eq!(empty["daily"].as_array().unwrap().len(), 30);
+    assert_eq!(empty["limits"]["daily_limit_bytes"], 2_000_000_000_u64);
+    assert_eq!(empty["live"]["running"], false);
+
+    browser
+        .post(
+            "/api/downloads",
+            json!({ "items": [{ "url": album_url("alb") }] }),
+        )
+        .await;
+    finished(&browser).await;
+
+    let stats = browser.get("/api/stats").await.json();
+    let bytes = queue_of(&browser).await[0]["bytes"].as_u64().unwrap();
+    assert!(bytes > 0);
+    for period in ["day", "week", "month", "all"] {
+        assert_eq!(stats[period]["tracks"], 2, "{period}");
+        assert_eq!(stats[period]["albums"], 1, "{period}");
+        assert_eq!(stats[period]["bytes"], bytes, "{period}");
+    }
+    assert_eq!(stats["hourly"][23]["tracks"], 2);
+    assert_eq!(stats["daily"][29]["bytes"], bytes);
+    assert_eq!(stats["limits"]["used_bytes"], bytes);
+    assert_eq!(stats["limits"]["tracks_last_day"], 2);
+    assert!(stats["since"].as_u64().is_some());
+    assert_eq!(stats["qualities"].as_object().unwrap().len(), 1, "{stats}");
+}
+
+#[tokio::test]
+async fn the_statistics_are_kept_behind_the_lock() {
+    let app = TestApp::start_with(Some("a long password")).await;
+
+    let answer = app.browser().get("/api/stats").await;
+
+    assert_eq!(answer.status, 401);
+}

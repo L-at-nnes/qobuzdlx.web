@@ -118,6 +118,7 @@ impl Inner {
             item_id: item.id.clone(),
             detail,
             folders: Mutex::default(),
+            counted: Mutex::new((item.skipped, item.failures.len())),
         });
         let mut job = Job::new(
             JobSetup {
@@ -505,6 +506,7 @@ impl Inner {
     }
 
     fn set_wait(&self, wait: Option<Wait>) {
+        self.count_hold(wait.as_ref());
         let mut state = locked(&self.state);
         state.progress.wait = wait;
         self.progress_changed(&mut state, true);

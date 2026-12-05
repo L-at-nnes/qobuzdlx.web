@@ -19,7 +19,8 @@ use super::dto::{ItemView, QueueView, SnapshotView};
 use super::error::{ApiError, ApiResult};
 use super::state::AppState;
 use crate::download::{
-    Display, EnqueuedCounts, Event, Manager, Progress, Snapshot, UrlState, Window, parse_list,
+    Display, EnqueuedCounts, Event, Manager, Progress, Snapshot, StatsReport, UrlState, Window,
+    parse_list,
 };
 
 /// The largest list that is read: some 100 000 lines.
@@ -34,6 +35,7 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/downloads/events", get(events))
         .route("/downloads/usage", get(daily_usage))
+        .route("/stats", get(stats))
         .route("/downloads/states", post(states))
         .route("/downloads/cancel", post(cancel))
         .route("/downloads/skip", post(skip))
@@ -85,6 +87,11 @@ async fn daily_usage(State(state): State<AppState>) -> Json<DailyUsage> {
         limit_bytes,
         next_reset_at,
     })
+}
+
+/// What the downloads did over the past weeks, and where the limits stand.
+async fn stats(State(state): State<AppState>) -> Json<StatsReport> {
+    Json(state.downloads.stats())
 }
 
 #[derive(Deserialize)]

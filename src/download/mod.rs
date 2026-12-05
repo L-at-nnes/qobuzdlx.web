@@ -27,7 +27,10 @@ pub use job::{Job, JobError, JobSetup};
 pub use lapse::Refusals;
 pub use list::{AddressList, parse_list};
 pub use log::{Log, LogEvent, LogLine};
-pub use manager::{Event, InvalidAddress, Manager, ManagerConfig, Snapshot};
+pub use manager::{
+    Bar, Event, Hold, InvalidAddress, LimitsNow, Live, Manager, ManagerConfig, QualityTotal,
+    Snapshot, StatsReport, StatsView, Summary,
+};
 pub use progress::{
     AlbumCard, Gate, Halt, Progress, ProgressScope, TrackProgress, Wait, WaitReason,
 };

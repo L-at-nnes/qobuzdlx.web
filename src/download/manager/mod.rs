@@ -5,6 +5,7 @@ mod budget;
 mod pace;
 mod quota;
 mod reporter;
+mod stats;
 mod worker;
 
 use std::collections::HashMap;
@@ -21,7 +22,7 @@ use super::artwork::Covers;
 use super::item::{Display, QueueItem, now};
 use super::lapse::Refusals;
 use super::log::{Log, LogEvent, LogLine};
-use super::progress::{Halt, Progress, ScheduledBreak};
+use super::progress::{Halt, Progress, ScheduledBreak, Wait};
 use super::queue::{Counts, Enqueued, EnqueuedCounts, Queue, Sample, UrlState, Window, Work};
 use super::store::QueueStore;
 use super::track::{Environment, TEMP_PREFIX, Tuning, partial_dir};
@@ -30,6 +31,7 @@ use super::url::{QobuzUrl, parse};
 use crate::extensions::{Event as Told, Extensions, HaltReason};
 use crate::qobuz::{Client, SessionEvent};
 use crate::settings::SettingsStore;
+pub use stats::{Bar, Hold, QualityTotal, StatsView, Summary};
 
 /// How long a change waits for others before the queue is written to disk: a burst of changes (a
 /// long list added, many short items in a row) is one write, not one each.
@@ -78,6 +80,39 @@ pub struct Snapshot {
     pub counts: Counts,
     pub history: Vec<Sample>,
     pub work: Work,
+}
+
+/// The figures of the statistics page.
+#[derive(Debug, Clone, Serialize)]
+pub struct StatsReport {
+    #[serde(flatten)]
+    pub view: StatsView,
+    pub live: Live,
+    pub limits: LimitsNow,
+}
+
+/// What the queue is doing this second.
+#[derive(Debug, Clone, Serialize)]
+pub struct Live {
+    pub running: bool,
+    /// What the files in progress receive together.
+    pub bytes_per_second: u64,
+    pub wait: Option<Wait>,
+}
+
+/// Where the limits of the account stand now.
+#[derive(Debug, Clone, Serialize)]
+pub struct LimitsNow {
+    /// `0` when there is none.
+    pub daily_limit_bytes: u64,
+    /// What was written in the last 24 hours.
+    pub used_bytes: u64,
+    pub next_reset_at: Option<u64>,
+    /// `0` when there is none.
+    pub tracks_per_hour: u32,
+    pub tracks_last_hour: u32,
+    pub tracks_last_day: u32,
+    pub ultra_patient: bool,
 }
 
 /// The address is not one that can be downloaded.
@@ -150,6 +185,8 @@ pub(super) struct Inner {
     rate_limit_until: Mutex<Option<tokio::time::Instant>>,
     /// What was written in the last 24 hours, which the daily limit is measured against.
     budget: Mutex<budget::Budget>,
+    /// What the downloads did over the past weeks: the figures of the statistics page.
+    stats: Mutex<stats::Stats>,
     /// The interface was told the session expired, and has not been given a new one since.
     expiry_announced: AtomicBool,
 }
@@ -178,6 +215,48 @@ impl Manager {
         let budget = locked(&self.inner.budget);
         let at = now();
         (budget.used(at), limit, budget.next_reset(at))
+    }
+
+    /// What the downloads did over the past weeks, and where the limits stand now.
+    #[must_use]
+    pub fn stats(&self) -> StatsReport {
+        let at = now();
+        let limits = self.inner.settings.rate_limit();
+        let view = locked(&self.inner.stats).view(at);
+        let (used_bytes, tracks_last_day, next_reset_at) = {
+            let budget = locked(&self.inner.budget);
+            (
+                budget.used(at),
+                budget.tracks_within(at, 86_400),
+                budget.next_reset(at),
+            )
+        };
+        let tracks_last_hour = u32::try_from(
+            locked(&self.inner.pace).started_within_hour(tokio::time::Instant::now()),
+        )
+        .unwrap_or(u32::MAX);
+        let progress = locked(&self.inner.state).progress.clone();
+        StatsReport {
+            view,
+            live: Live {
+                running: progress.running,
+                bytes_per_second: progress
+                    .tracks
+                    .iter()
+                    .map(|track| track.bytes_per_second)
+                    .sum(),
+                wait: progress.wait,
+            },
+            limits: LimitsNow {
+                daily_limit_bytes: limits.daily_limit(),
+                used_bytes,
+                next_reset_at,
+                tracks_per_hour: limits.tracks_per_hour,
+                tracks_last_hour,
+                tracks_last_day,
+                ultra_patient: limits.ultra_patient,
+            },
+        }
     }
 
     /// Restores the queue, cleans up after a killed process and starts the worker. Must be called
@@ -232,6 +311,7 @@ impl Manager {
                 pace: Mutex::default(),
                 rate_limit_until: Mutex::default(),
                 budget: Mutex::new(budget::Budget::load(&config.config_dir)),
+                stats: Mutex::new(stats::Stats::load(&config.config_dir)),
                 expiry_announced: AtomicBool::new(false),
             }),
         };
@@ -617,9 +697,25 @@ impl Inner {
     }
 
     /// A file was written: it counts toward the next long break.
-    pub(super) fn count_saved(&self, album_id: &str, bytes: u64) {
+    pub(super) fn count_saved(&self, album_id: &str, bytes: u64, quality: &str) {
         locked(&self.quota).saved(album_id, bytes);
         locked(&self.budget).record(now(), bytes);
+        locked(&self.stats).track_saved(now(), bytes, album_id, quality);
+    }
+
+    /// The files in progress receive this many bytes a second together.
+    pub(super) fn count_transfer(&self, bytes_per_second: u64) {
+        locked(&self.stats).transfer(now(), Instant::now(), bytes_per_second);
+    }
+
+    /// Tracks were left alone, or failed.
+    pub(super) fn count_unwritten(&self, skipped: u32, failed: u32) {
+        locked(&self.stats).tracks_not_written(now(), skipped, failed);
+    }
+
+    /// The queue holds back for this reason, or no longer does.
+    pub(super) fn count_hold(&self, wait: Option<&Wait>) {
+        locked(&self.stats).holding(now(), wait);
     }
 
     /// How long to rest if a condition of the long break is reached, which starts the count again.
@@ -723,6 +819,20 @@ async fn keep_usage_saved(inner: Arc<Inner>) {
                 Err(error) => {
                     tracing::warn!(%error, "the usage saver stopped unexpectedly");
                     locked(&inner.budget).retry_save();
+                }
+            }
+        }
+        let snapshot = locked(&inner.stats).snapshot();
+        if let Some(snapshot) = snapshot {
+            match tokio::task::spawn_blocking(move || snapshot.save()).await {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => {
+                    tracing::warn!(%error, "the download statistics could not be saved");
+                    locked(&inner.stats).retry_save();
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "the statistics saver stopped unexpectedly");
+                    locked(&inner.stats).retry_save();
                 }
             }
         }
