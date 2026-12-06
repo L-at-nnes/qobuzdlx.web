@@ -317,6 +317,10 @@ export const fr: Record<Key, Message> = {
 	'settings.error.missing_download_directory': 'Indiquez un dossier de téléchargement.',
 	'settings.error.download_directory_not_absolute':
 		'Le dossier de téléchargement doit être un chemin absolu.',
+	'settings.error.incomplete_directory_not_absolute':
+		'Le dossier des téléchargements en cours doit être un chemin absolu.',
+	'settings.error.incomplete_directory_is_download_directory':
+		'Le dossier des téléchargements en cours ne peut pas être le dossier de téléchargement.',
 	'settings.error.invalid_templates':
 		"Un modèle de nommage est inutilisable. Voir la section Nommage.",
 
@@ -326,6 +330,9 @@ export const fr: Record<Key, Message> = {
 	'settings.general.directory': 'Dossier de téléchargement',
 	'settings.general.directory.hint':
 		"Un chemin absolu sur le serveur. Dans un conteneur, un dossier du volume monté.",
+	'settings.general.incomplete': 'Dossier des téléchargements en cours',
+	'settings.general.incomplete.hint':
+		"Facultatif. Les albums y sont écrits, puis déplacés dans le dossier de téléchargement une fois complets : un programme qui surveille ce dossier ne voit que des albums terminés. De préférence sur le même volume. Vide : les albums sont écrits directement à leur place.",
 	'settings.general.quality': 'Qualité',
 	'settings.general.quality.hint':
 		"Qobuz sert la meilleure qualité qu'une parution possède, jusqu'à celle choisie. Le journal dit ce qui a réellement été servi. Le FLAC ne se rabat jamais sur du MP3.",

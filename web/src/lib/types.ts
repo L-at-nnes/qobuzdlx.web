@@ -364,7 +364,7 @@ export interface QuietHours {
 
 export interface Settings {
 	language: Language | null;
-	download: { directory: string; quality: Quality };
+	download: { directory: string; quality: Quality; incomplete_directory: string };
 	naming: {
 		artist: string;
 		album: string;

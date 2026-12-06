@@ -50,6 +50,14 @@
 		spellcheck={false}
 	/>
 
+	<TextField
+		label={t('settings.general.incomplete')}
+		hint={t('settings.general.incomplete.hint')}
+		bind:value={draft.download.incomplete_directory}
+		autocomplete="off"
+		spellcheck={false}
+	/>
+
 	<SelectField
 		label={t('settings.general.quality')}
 		hint={t('settings.general.quality.hint')}
