@@ -30,6 +30,8 @@ I rewrote it because I was not happy with the interface or with the language it 
 - **Made for large libraries.** Several tracks of an album download at once (1 to 6, 3 by default): Qobuz serves each file at a modest speed, so this is what turns weeks into days. A queue of tens of thousands of albums stays light in the interface (the page is given only the part it shows),  an album already on disk is gone through with one request, and the queue stops by itself, with a notice, when the disk is full instead of failing every item.
 - **Import a list.** A text file with one Qobuz link per line (`play.qobuz.com`, `open.qobuz.com`, `www.qobuz.com` store links, with or without `https://`); blank lines, lines starting with `#` and links to other sites are skipped. The whole list is read, then queued in one step, in order, and the queue goes through it one item at a time: lists of several thousand links are expected.
 - **Switch accounts** under **Settings → Qobuz account**. Sign out and use the form that appears in the same section. You can also sign in from the home screen.
+- **An expired session renews itself.** Tick *Renew the session by itself* when you sign in and the password is kept, enciphered, to sign in again the moment Qobuz ends the session: nothing stops, nothing is typed. See [Renewing an expired session](#renewing-an-expired-session).
+- **Statistics.** A tab with the volume of the last 24 hours against the daily limit, the tracks of the hour, a chart by hour or by day, the speed, the albums and tracks counted over 24 hours, 7 days, 30 days or since the start, and what held the queue back, how many times and for how long: it tells which limit of the account is reached first. See [Statistics](#statistics).
 - **Signing out does not lose the queue.** Sign out, or let the session expire: the running item goes back to waiting instead of failing, and everything resumes by itself once you sign in again, with this account or another one. The queue can also be paused and resumed by hand, and a pause lasts until you lift it, a restart of the server included. The queue and the settings stay within reach while signed out.
 - **When Qobuz cannot be reached, nothing is failed.** A network that drops or a gateway that answers in Qobuz's place: the item goes back to its place, the queue waits and tries again by itself, 10 seconds at first, doubling up to 10 minutes, and the saved session is kept and opened again when Qobuz answers. An address Qobuz refuses outright (a VPN, a hosted server) is another matter: waiting would not change it, so the queue stops with a notice instead of trying every hour. The Downloads page and the sign-in screen say what is going on.
 - **An optional VPN, through [gluetun](https://github.com/qdm12/gluetun).** Start the `gluetun` container beside the application (one extra compose file, your WireGuard key in `.env`) and the requests to Qobuz go through it. A band at the top of the page says it is connected, with the address and the place the requests come from, and says so when Qobuz refuses that address; *Change IP* asks `gluetun` for another server. Without `gluetun` the section stays grey and nothing changes. See [Using a VPN](#using-a-vpn).
@@ -46,7 +48,7 @@ I rewrote it because I was not happy with the interface or with the language it 
 - **A live view** of the current album and transfer speed. Open **Log** for dated entries, the reason and planned end of a wait, or a text export. The queue and log show existing files and unavailable tracks separately.
 - **French and English**, two themes (dark and light, following the system or chosen by hand), usable on a phone and installable from the browser.
 - **Extensions.** React to a track saved, an album finished or an empty queue with a program, a webhook or a bit of Rust, without touching the download code. Add one by dropping a folder: see [Extensions](#extensions).
-- **Protected access.** An optional password (Argon2id, with a progressive lock after wrong attempts and cookies signed by a key kept on disk) keeps the interface, and the Qobuz account behind it, to those who know it.
+- **Protected access.** An optional password (Argon2id, with a progressive lock after wrong attempts and cookies signed by a key kept on disk) keeps the interface, and the Qobuz account behind it, to those who know it. The Qobuz password, if you let it be kept, is enciphered.
 
 <p align="center">
   <img src="docs/screenshots/downloads-dark.png" alt="The downloads page with an album in progress" width="880">
@@ -89,6 +91,9 @@ services:
     environment:
       # Password of the interface, 8 characters at least.
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
+      # Optional. A key that enciphers the Qobuz password kept to renew the session (see the README).
+      # Set, it is nowhere on the disk; left empty, a key is drawn and kept in the config volume.
+      SECRET_KEY: ${SECRET_KEY:-}
       # Only set to 1 if you intentionally want an instance without an access password.
       ALLOW_OPEN: ${ALLOW_OPEN:-0}
       # Set to true only behind a reverse proxy that serves the interface over HTTPS.
@@ -176,6 +181,9 @@ services:
     environment:
       # Password of the interface, 8 characters at least.
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
+      # Optional. A key that enciphers the Qobuz password kept to renew the session (see the README).
+      # Set, it is nowhere on the disk; left empty, a key is drawn and kept in the config volume.
+      SECRET_KEY: ${SECRET_KEY:-}
       # Only set to 1 if you intentionally want an instance without an access password.
       ALLOW_OPEN: ${ALLOW_OPEN:-0}
       # Set to true only behind a reverse proxy that serves the interface over HTTPS.
@@ -225,6 +233,7 @@ The Compose file reads these values from `.env`:
 | `ACCESS_PASSWORD` | none | Interface password, at least 8 characters |
 | `PUBLISH_HOST` | `127.0.0.1` | Host address on which Docker publishes the port |
 | `ALLOW_OPEN` | `0` | Set to `1` if you intentionally run without an interface password |
+| `SECRET_KEY` | none | Enciphers the [saved Qobuz password](#renewing-an-expired-session). Set, the key is not kept on the disk |
 | `DOWNLOADS_DIR` | `downloads` | A name keeps the music in a Docker volume; a path (`/srv/music`) puts it in that folder of the host |
 | `COOKIE_SECURE` | `false` | `true` behind a reverse proxy that serves the interface over HTTPS |
 | `GLUETUN_URL` | none | The control server of the [`gluetun`](#using-a-vpn) that provides the VPN. Naming it switches the VPN on; `docker-compose.vpn.yml` sets it |
@@ -254,6 +263,7 @@ The variables of the application, which Compose fills in for you:
 | `DOWNLOADS_PATH` | `/downloads` | Download folder used until you choose another in the settings |
 | `ACCESS_PASSWORD` | none | Password of the interface, at least 8 characters. When set, it cannot be changed from the interface |
 | `ALLOW_OPEN` | `0` | Set to `1` to allow a network bind without an interface password |
+| `SECRET_KEY` | none | A phrase that enciphers the [saved Qobuz password](#renewing-an-expired-session). Without one, a key is drawn and kept in `CONFIG_PATH` |
 | `COOKIE_SECURE` | `false` | Set to `true` when the interface is served over HTTPS, to mark the cookie `Secure` |
 | `EXTENSIONS_PATH` | `<CONFIG_PATH>/extensions` | Where [extensions](#extensions) are looked for |
 
@@ -325,6 +335,38 @@ While the VPN is on, the page tells you whether it is connected, the server, the
 - **The control server stays inside the Compose network.** Nothing is published on the host. `gluetun/auth.toml` lets the other containers of the project read the state of the VPN and restart it, and nothing else.
 - **Another provider, or `gluetun` somewhere else.** `VPN_SERVICE_PROVIDER` and the other settings of `gluetun` are in [its wiki](https://github.com/qdm12/gluetun-wiki) and can be added to `docker-compose.vpn.yml` (some providers want `WIREGUARD_ADDRESSES` too). To use a `gluetun` that is not named `gluetun` in the same project, set `GLUETUN_URL` (and `GLUETUN_PROXY` if its proxy is not on the same host, port 8888).
 - **What is asked outside the VPN:** the control server of `gluetun`. The address shown comes from `gluetun` itself.
+
+## Renewing an expired session
+
+A Qobuz session ends from time to time: the token that identifies the account stops being accepted. Left alone, a long queue would stop at that moment and wait for you.
+
+Tick **Renew the session by itself** when you sign in with your e-mail and password (it is ticked by default) and the application keeps the password to sign in again by itself. When Qobuz refuses the token, one new sign-in is made, the request that was refused is made again, and the download goes on without anyone noticing. The same happens at start-up if the saved session expired while the server was off. Several downloads meeting the expiry at once make a single sign-in.
+
+- The password is **enciphered** (ChaCha20-Poly1305) in `login.json` before it is written. The key is drawn once and kept in its own file, `vault-key.json`, readable by its owner only; or you give it with `SECRET_KEY`, and then it is nowhere on the disk and a copy of the configuration folder holds nothing that opens it. This keeps the password out of backups and listings of the folder; it does not protect against someone who can read both files of the folder as the application's user, which is why `SECRET_KEY` exists.
+- Nothing is kept unless you tick the box. **Settings → Qobuz account** says whether a password is kept and has a button to forget it. Signing out, or signing in with a token, forgets it too.
+- A token sign-in (for accounts that use Google or Apple) has no password to renew with: the session then ends as before, and the queue waits for you.
+- A password that Qobuz refuses (you changed it) is forgotten after the first failed attempt: it is never tried again and again.
+
+## Statistics
+
+The **Statistics** tab reads what the downloads did, hour by hour, kept for 35 days and added up beyond that. The period (24 hours, 7 days, 30 days, all time) changes the chart, the figures and the list of what held the queue back; the limits at the top are always the last 24 hours, as the queue counts them.
+
+- **Against the limits**: the volume of the last 24 hours against the daily limit and when the oldest part leaves the window, the tracks started this hour against the hourly limit, and the tracks of the last 24 hours against the 80 of the ultra-patient mode.
+- **A chart** of the volume, hour by hour for a day, day by day for the rest. A day is the 24 hours that end at the next bar, the window the daily limit counts, and the limit is drawn across.
+- **In figures**: volume, tracks, albums, the average album and track, the speed (over the time something was being received, not over idle time), the fastest, the time spent receiving, what was left alone and what failed.
+- **What held the queue back**: for each reason (daily limit, hourly limit, ultra-patient mode, Qobuz asking to slow down, each long break, quiet hours, the pause between albums, Qobuz unreachable), how many times and for how long in all. The limits of the account come first, so that it reads which one you reach first.
+- **Quality served**, over everything counted.
+
+The history is in `stats.json` of the configuration folder. It starts with the first download made by a version that has it.
+
+<p align="center">
+  <img src="docs/screenshots/stats-dark.png" alt="The Statistics tab: the limits of the last 24 hours, the volume hour by hour, the figures, what held the queue back and the quality served" width="880">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/stats-month-light.png" alt="The same tab over 30 days: one bar a day with the daily limit drawn across" width="430">
+  <img src="docs/screenshots/stats-phone.png" alt="The Statistics tab on a phone" width="240">
+</p>
 
 ## Importing thousands of links
 
@@ -436,7 +478,7 @@ Only the first hundred waiting items and the last twenty finished ones are asked
 
 1. Start the server on another port than the usual one, with throwaway folders: `CONFIG_PATH=/tmp/demo/config DOWNLOADS_PATH=/tmp/demo/music BIND=127.0.0.1:8091 cargo run`.
 2. Start the interface in development, in `web/`: `npm run dev`.
-3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected, `scene=vpn_blocked` connected to an address Qobuz refuses, `scene=vpn_searching` looking for another one and `scene=vpn_none` the grey section of an installation without `gluetun`.
+3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log, `/stats` for the statistics or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected, `scene=vpn_blocked` connected to an address Qobuz refuses, `scene=vpn_searching` looking for another one and `scene=vpn_none` the grey section of an installation without `gluetun`.
 
 ## Extensions
 
