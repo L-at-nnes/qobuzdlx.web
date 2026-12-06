@@ -80,7 +80,7 @@ impl Job {
                 self.goody(&folder, &album, goody).await;
             }
         }
-        Ok(())
+        self.settle(&folder).await
     }
 
     /// The tracks of an album, several at a time as the settings say. Returns whether the album was
@@ -212,9 +212,14 @@ impl Job {
             .zip(&suffixes)
             .filter(|(track, _)| !self.excluded(track.id))
             .any(|(track, suffix)| {
-                !namer
-                    .track_path(folder, DownloadKind::Album, album, track, None, suffix)
-                    .exists()
+                !self.settings.download.holds(&namer.track_path(
+                    folder,
+                    DownloadKind::Album,
+                    album,
+                    track,
+                    None,
+                    suffix,
+                ))
             })
     }
 
@@ -295,7 +300,7 @@ impl Job {
             let wanted =
                 self.namer()
                     .track_path(folder, DownloadKind::Album, album, listed, None, suffix);
-            if wanted.exists() {
+            if self.settings.download.holds(&wanted) {
                 self.log(LogEvent::FileExists {
                     number: listed.track_number,
                 });
@@ -335,6 +340,7 @@ impl Job {
                 cover: cover.map(Vec::as_slice),
             })
             .await?;
+        self.hold(result.saved);
         Ok(if result.already_existed {
             TrackEnd::AlreadyThere
         } else {
@@ -392,8 +398,9 @@ impl Job {
                 cover: cover.as_deref().map(Vec::as_slice),
             })
             .await?;
+        self.hold(result.saved);
         self.record(result.already_existed);
-        Ok(())
+        self.settle(&folder).await
     }
 
     fn album_unavailable(&mut self, track: &Track, title: &str) {
@@ -432,7 +439,7 @@ impl Job {
             return;
         };
         let target = folder.join(name);
-        if target.exists() {
+        if self.settings.download.holds(&target) {
             self.log(LogEvent::GoodyExists);
             return;
         }
@@ -442,6 +449,7 @@ impl Job {
 
         self.log(LogEvent::GoodyFound);
         // A partial file never takes the name of the real one: it would be skipped next time
+        let target = self.settings.download.staged(&target);
         let partial = target.with_extension("part");
         let result = self
             .env

@@ -145,6 +145,41 @@ async fn a_track_is_downloaded_tagged_and_put_in_place() {
 }
 
 #[tokio::test]
+async fn a_staged_track_waits_in_the_incomplete_folder_and_is_announced_later() {
+    let mut rig = Rig::new().await;
+    let incomplete = TempDir::new().unwrap();
+    rig.settings.download.incomplete_directory = incomplete.path().to_path_buf();
+    rig.serve(flac_bytes());
+
+    let result = rig.download().await.unwrap();
+
+    assert_eq!(result.path, rig.expected_file(), "the name it will have");
+    assert!(!result.path.exists(), "nothing in the library yet");
+    assert!(incomplete.path().join("01 - So What.flac").exists());
+    assert!(
+        result.saved.is_some(),
+        "extensions are told when it is placed"
+    );
+    assert!(
+        !rig.recorder
+            .has(|event| matches!(event, LogEvent::FileExists { .. }))
+    );
+}
+
+#[tokio::test]
+async fn a_track_staged_by_an_earlier_try_is_not_downloaded_again() {
+    let mut rig = Rig::new().await;
+    let incomplete = TempDir::new().unwrap();
+    rig.settings.download.incomplete_directory = incomplete.path().to_path_buf();
+    std::fs::write(incomplete.path().join("01 - So What.flac"), b"staged").unwrap();
+
+    let result = rig.download().await.unwrap();
+
+    assert!(result.already_existed);
+    assert_eq!(rig.server.count("/api/track/getFileUrl"), 0);
+}
+
+#[tokio::test]
 async fn the_quality_obtained_is_logged_from_what_qobuz_served() {
     let rig = Rig::new().await;
     rig.serve(flac_bytes());

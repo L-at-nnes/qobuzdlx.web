@@ -66,11 +66,14 @@ impl Job {
         }
 
         if self.settings.advanced.playlist_file
-            && let Some(folder) = playlist_folder
+            && let Some(folder) = &playlist_folder
         {
-            self.write_playlist_file(&playlist, &folder).await;
+            self.write_playlist_file(&playlist, folder).await;
         }
-        Ok(())
+        match playlist_folder {
+            Some(folder) => self.settle(&folder).await,
+            None => Ok(()),
+        }
     }
 
     async fn playlist_track(
@@ -129,6 +132,7 @@ impl Job {
             })
             .await?;
 
+        self.hold(result.saved);
         self.record(result.already_existed);
         self.outcome.playlist_entry(PlaylistEntry {
             index,
@@ -190,7 +194,8 @@ impl Job {
         let file_name = format!("{name}.m3u8");
         let content = m3u::build(folder, &self.outcome.playlist_entries);
 
-        match tokio::fs::write(folder.join(&file_name), content).await {
+        let written = self.settings.download.staged(&folder.join(&file_name));
+        match tokio::fs::write(written, content).await {
             Ok(()) => self.log(LogEvent::PlaylistFileWritten { name: file_name }),
             Err(error) => self.log(LogEvent::PlaylistFileFailed {
                 error: error.to_string(),

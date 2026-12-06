@@ -13,6 +13,7 @@ mod manager;
 mod progress;
 mod queue;
 mod report;
+mod staging;
 mod store;
 mod track;
 mod transfer;

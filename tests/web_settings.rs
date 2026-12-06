@@ -323,3 +323,30 @@ async fn the_limits_on_speed_volume_and_hours_are_checked_and_kept() {
         60
     );
 }
+
+#[tokio::test]
+async fn the_folder_of_unfinished_downloads_is_optional_absolute_and_apart() {
+    let app = TestApp::start().await;
+    let mut settings = current(&app).await;
+    let library = settings["download"]["directory"].clone();
+
+    settings["download"]["incomplete_directory"] = json!("relative/incomplete");
+    let relative = app.browser().put("/api/settings", settings.clone()).await;
+    settings["download"]["incomplete_directory"] = library;
+    let same = app.browser().put("/api/settings", settings.clone()).await;
+    settings["download"]["incomplete_directory"] = json!(std::env::temp_dir().join("incomplete"));
+    let fine = app.browser().put("/api/settings", settings.clone()).await;
+    settings["download"]["incomplete_directory"] = json!("");
+    let off = app.browser().put("/api/settings", settings).await;
+
+    assert_eq!(
+        relative.json()["error"],
+        "incomplete_directory_not_absolute"
+    );
+    assert_eq!(
+        same.json()["error"],
+        "incomplete_directory_is_download_directory"
+    );
+    assert_eq!(fine.status, 200);
+    assert_eq!(off.status, 200);
+}

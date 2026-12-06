@@ -82,6 +82,19 @@ async fn save(
             "the download folder must be an absolute path",
         ));
     }
+    let incomplete = &settings.download.incomplete_directory;
+    if settings.download.is_staging() && !incomplete.is_absolute() {
+        return Err(ApiError::bad_request(
+            "incomplete_directory_not_absolute",
+            "the folder of the unfinished downloads must be an absolute path",
+        ));
+    }
+    if settings.download.is_staging() && incomplete == directory {
+        return Err(ApiError::bad_request(
+            "incomplete_directory_is_download_directory",
+            "the folder of the unfinished downloads must not be the download folder",
+        ));
+    }
     if validate(&settings).iter().any(blocks_saving) {
         return Err(ApiError::unprocessable(
             "invalid_templates",

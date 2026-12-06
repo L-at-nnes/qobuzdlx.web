@@ -4,7 +4,7 @@
 //! pasted into a bug report without leaking anything. Every group falls back to its defaults when
 //! missing, so a file written by an older version keeps loading.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rand::RngExt;
@@ -174,6 +174,10 @@ pub struct DownloadSettings {
     /// Where the music goes. Empty until the user picks a folder: the runtime default applies then.
     pub directory: PathBuf,
     pub quality: Quality,
+    /// Where an album is written while it downloads, to be moved to `directory` once it is whole,
+    /// so that a folder watched by another program only ever sees finished albums. Empty: albums
+    /// are written in place.
+    pub incomplete_directory: PathBuf,
 }
 
 impl Default for DownloadSettings {
@@ -181,7 +185,35 @@ impl Default for DownloadSettings {
         Self {
             directory: PathBuf::new(),
             quality: Quality::Flac24Max,
+            incomplete_directory: PathBuf::new(),
         }
+    }
+}
+
+impl DownloadSettings {
+    /// Whether albums are written apart until they are whole.
+    #[must_use]
+    pub fn is_staging(&self) -> bool {
+        !self.incomplete_directory.as_os_str().is_empty()
+    }
+
+    /// Where the file that ends up at `path` is written meanwhile: `path` itself unless albums are
+    /// staged, else the same place under the incomplete folder.
+    #[must_use]
+    pub fn staged(&self, path: &Path) -> PathBuf {
+        if !self.is_staging() {
+            return path.to_path_buf();
+        }
+        path.strip_prefix(&self.directory).map_or_else(
+            |_| path.to_path_buf(),
+            |inside| self.incomplete_directory.join(inside),
+        )
+    }
+
+    /// Whether a file is in place, or waits in the incomplete folder to be.
+    #[must_use]
+    pub fn holds(&self, path: &Path) -> bool {
+        path.exists() || self.staged(path).exists()
     }
 }
 

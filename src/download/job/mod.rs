@@ -6,8 +6,8 @@ mod playlist;
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
@@ -194,6 +194,9 @@ pub struct Job {
     scope: ProgressScope,
     albums: HashMap<String, Arc<Album>>,
     pictures: HashMap<String, Option<Arc<Vec<u8>>>>,
+    /// What extensions are to be told of the tracks written to the incomplete folder, once their
+    /// album is moved to its place.
+    held: Mutex<Vec<TrackSaved>>,
 }
 
 impl std::fmt::Debug for Job {
@@ -219,6 +222,7 @@ impl Job {
             scope: ProgressScope::FULL,
             albums: HashMap::new(),
             pictures: HashMap::new(),
+            held: Mutex::new(Vec::new()),
         }
     }
 
@@ -337,6 +341,44 @@ impl Job {
         self.reporter.outcome(&self.outcome);
     }
 
+    /// Keeps what extensions are to be told of a track that is not in its place yet.
+    fn hold(&self, saved: Option<TrackSaved>) {
+        if let Some(saved) = saved {
+            self.held
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(saved);
+        }
+    }
+
+    /// Moves what was written for `folder` to it, when albums are staged, and tells extensions of
+    /// the tracks that are now in place. An item that stops before this leaves its tracks in the
+    /// incomplete folder, where a second try finds them.
+    async fn settle(&self, folder: &Path) -> Result<(), JobError> {
+        if !self.settings.download.is_staging() {
+            return Ok(());
+        }
+        super::staging::settle(&self.settings.download, folder)
+            .await
+            .map_err(|error| JobError::from(TrackError::Io(error)))?;
+        let (placed, waiting): (Vec<_>, Vec<_>) = std::mem::take(
+            &mut *self
+                .held
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+        .into_iter()
+        .partition(|saved| Path::new(&saved.folder).starts_with(folder));
+        self.held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .extend(waiting);
+        for saved in placed {
+            self.reporter.track_saved(saved);
+        }
+        Ok(())
+    }
+
     /// The folder of an album, a track or a playlist, created.
     async fn folder(
         &self,
@@ -347,7 +389,7 @@ impl Job {
         let folder = self
             .namer()
             .folder(&self.settings.download.directory, album, track, playlist);
-        tokio::fs::create_dir_all(&folder)
+        tokio::fs::create_dir_all(self.settings.download.staged(&folder))
             .await
             .map_err(|error| JobError::from(TrackError::Io(error)))?;
         Ok(folder)
@@ -399,10 +441,12 @@ impl Job {
         let mut saved = None;
         let on_disk = folder.join("Cover.jpg");
         if artwork.save_to_disk
-            && !on_disk.exists()
+            && !self.settings.download.holds(&on_disk)
             && let Some(picture) = self.picture(album, artwork.saved_size).await
         {
-            if let Err(error) = tokio::fs::write(&on_disk, &picture).await {
+            if let Err(error) =
+                tokio::fs::write(self.settings.download.staged(&on_disk), &picture).await
+            {
                 tracing::warn!(%error, "cover could not be saved");
             }
             saved = Some(picture);
