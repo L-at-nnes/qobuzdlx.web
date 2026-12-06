@@ -101,11 +101,14 @@ services:
     volumes:
       - config:/config
       # A name keeps the music in a Docker volume. A path (/srv/music) puts it in that folder of the
-      # host, which then has to belong to uid 65532: chown -R 65532 /srv/music
+      # host, which then has to belong to the user below (65532 unless PUID and PGID are set)
       - ${DOWNLOADS_DIR:-downloads}:/downloads
       # Extensions: uncomment to load the folders of ./extensions (see docs/extensions.md)
       # - ./extensions:/config/extensions:ro
     restart: unless-stopped
+    # The user the application runs as. The default owns the folders of the image; with another id (a
+    # folder of the host that belongs to you), give a folder of the host for /config as well.
+    user: "${PUID:-65532}:${PGID:-65532}"
     # The application needs no privilege: it runs as an unprivileged user and listens on a high port.
     security_opt:
       - no-new-privileges:true
@@ -194,13 +197,16 @@ services:
     volumes:
       - config:/config
       # A name keeps the music in a Docker volume. A path (/srv/music) puts it in that folder of the
-      # host, which then has to belong to uid 65532: chown -R 65532 /srv/music
+      # host, which then has to belong to the user below (65532 unless PUID and PGID are set)
       - ${DOWNLOADS_DIR:-downloads}:/downloads
       # Extensions: uncomment to load the folders of ./extensions (see docs/extensions.md)
       # - ./extensions:/config/extensions:ro
     depends_on:
       - gluetun
     restart: unless-stopped
+    # The user the application runs as. The default owns the folders of the image; with another id (a
+    # folder of the host that belongs to you), give a folder of the host for /config as well.
+    user: "${PUID:-65532}:${PGID:-65532}"
     # The application needs no privilege: it runs as an unprivileged user and listens on a high port.
     security_opt:
       - no-new-privileges:true
@@ -238,8 +244,9 @@ The Compose file reads these values from `.env`:
 | `COOKIE_SECURE` | `false` | `true` behind a reverse proxy that serves the interface over HTTPS |
 | `GLUETUN_URL` | none | The control server of the [`gluetun`](#using-a-vpn) that provides the VPN. Naming it switches the VPN on; `docker-compose.vpn.yml` sets it |
 | `GLUETUN_PROXY` | the same host, port 8888 | The proxy of that `gluetun` |
+| `PUID`, `PGID` | `65532` | The user and group the application runs as |
 
-The application runs as an unprivileged user (uid 65532): a folder of the host given as `DOWNLOADS_DIR` has to belong to it (`sudo chown -R 65532 /srv/music`).
+The application runs as an unprivileged user (uid 65532 unless you set `PUID` and `PGID`): a folder of the host given as `DOWNLOADS_DIR` has to belong to it (`sudo chown -R 65532 /srv/music`). To run as your own user, say `PUID=1000` and `PGID=1000`, give a folder of the host for the configuration too (the Docker volume of the image belongs to 65532), and make both belong to that user. With plain Docker, the same is `--user 1000:1000`.
 
 ### With plain Docker
 
