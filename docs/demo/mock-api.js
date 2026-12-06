@@ -7,7 +7,8 @@
 // The scene is read from the address of the page: /downloads?scene=break. It is one of queue
 // (the default), short, break, rate_limited, paused or empty; vpn, vpn_blocked and vpn_searching
 // show the VPN connected, connected to an address Qobuz refuses, and looking for another; vpn_none
-// is an installation with no gluetun. Nothing here talks to Qobuz.
+// is an installation with no gluetun. /stats shows the statistics page, filled with a month of
+// downloads. Nothing here talks to Qobuz.
 
 async (page) => {
 	const ALBUMS = [
@@ -379,6 +380,69 @@ async (page) => {
 		};
 	};
 
+	// A month of downloads for the statistics page: heavier in the evening, a few days that reached the
+	// daily limit, and the reasons the queue held back. Drawn from a fixed sequence so that the pictures
+	// are the same each time.
+	const statsReport = () => {
+		let seed = 11;
+		const random = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+		const top = now() - (now() % 3600);
+		const hours = [];
+		for (let back = 29 * 24; back >= 0; back--) {
+			const at = top - back * 3600;
+			const hourOfDay = Math.floor(at / 3600) % 24;
+			const weight = hourOfDay >= 9 && hourOfDay < 18 ? 0.2 : 1;
+			if (random() > 0.6 * weight + 0.12) continue;
+			const tracks = Math.max(2, Math.round((4 + random() * 26) * weight));
+			const bytes = tracks * (random() < 0.5 ? 30e6 + random() * 30e6 : 11e6 + random() * 12e6);
+			hours.push({ at, tracks, bytes: Math.round(bytes), albums: Math.max(1, Math.round(tracks / 11)), seconds: bytes / (1.8e6 + random() * 1.1e6) });
+		}
+		const sum = (list, key) => list.reduce((total, hour) => total + hour[key], 0);
+		const summary = (since) => {
+			const list = hours.filter((hour) => hour.at + 3600 > since);
+			const active = sum(list, 'seconds');
+			const holds = {
+				between_albums: { count: sum(list, 'albums'), seconds: Math.round(sum(list, 'albums') * 45) },
+				hourly_limit: { count: Math.round(list.length / 14), seconds: Math.round((list.length / 14) * 1500) },
+				break_volume: { count: Math.round(list.length / 22), seconds: Math.round((list.length / 22) * 1200) },
+				rate_limited: { count: Math.round(list.length / 60), seconds: Math.round((list.length / 60) * 300) },
+				daily_limit: { count: Math.round(list.length / 120), seconds: Math.round((list.length / 120) * 6000) }
+			};
+			return {
+				bytes: sum(list, 'bytes'), tracks: sum(list, 'tracks'), albums: sum(list, 'albums'),
+				skipped: Math.round(sum(list, 'tracks') / 40), failed: Math.round(sum(list, 'tracks') / 400),
+				active_seconds: Math.round(active), average_bps: Math.round(sum(list, 'bytes') / Math.max(1, active)), peak_bps: 5_100_000,
+				holds: Object.fromEntries(Object.entries(holds).filter(([, hold]) => hold.count > 0))
+			};
+		};
+		const hourly = Array.from({ length: 24 }, (_, index) => {
+			const at = top - (23 - index) * 3600;
+			const hour = hours.find((entry) => entry.at === at);
+			return { at, bytes: hour?.bytes ?? 0, tracks: hour?.tracks ?? 0, albums: hour?.albums ?? 0 };
+		});
+		const daily = Array.from({ length: 30 }, (_, index) => {
+			const back = 29 - index;
+			const list = hours.filter((hour) => Math.floor((now() - hour.at) / 86400) === back);
+			return { at: now() - (back + 1) * 86400, bytes: sum(list, 'bytes'), tracks: sum(list, 'tracks'), albums: sum(list, 'albums') };
+		});
+		const all = summary(0);
+		return {
+			since: hours[0].at,
+			day: summary(now() - 86400), week: summary(now() - 7 * 86400), month: summary(now() - 30 * 86400), all,
+			hourly, daily,
+			qualities: {
+				'FLAC 24-bit/96 kHz': { tracks: Math.round(all.tracks * 0.46), bytes: Math.round(all.bytes * 0.62) },
+				'FLAC 16-bit/44.1 kHz': { tracks: Math.round(all.tracks * 0.34), bytes: Math.round(all.bytes * 0.2) },
+				'FLAC 24-bit/192 kHz': { tracks: Math.round(all.tracks * 0.2), bytes: Math.round(all.bytes * 0.18) }
+			},
+			live: { running: true, bytes_per_second: 2_400_000, wait: null },
+			limits: {
+				daily_limit_bytes: 25_000_000_000, used_bytes: 18_360_000_000, next_reset_at: now() + 3800,
+				tracks_per_hour: 60, tracks_last_hour: 41, tracks_last_day: 63, ultra_patient: true
+			}
+		};
+	};
+
 	const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
 	await page.route(/\/api\//, async (route) => {
@@ -390,13 +454,16 @@ async (page) => {
 		if (path === '/api/session' && method === 'GET') {
 			return json(route, {
 				signed_in: true,
-				account: { id: 1, display_name: 'Démonstration', email: null, plan: 'Studio Premier' }
+				account: { id: 1, display_name: 'Démonstration', email: null, plan: 'Studio Premier' },
+				restoring: false,
+				renews_itself: true
 			});
 		}
 		if (path === '/api/vpn' && method === 'GET' && scene.startsWith('vpn')) return json(route, vpnStatus(scene));
 		if (path === '/api/downloads' && method === 'GET') {
 			return json(route, { ...view(scene, url), progress: progress(scene) });
 		}
+		if (path === '/api/stats' && method === 'GET') return json(route, statsReport());
 		if (path === '/api/downloads/usage' && method === 'GET') {
 			return json(route, {
 				used_bytes: 18_360_000_000,
