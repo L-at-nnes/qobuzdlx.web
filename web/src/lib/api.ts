@@ -13,6 +13,7 @@ import type {
 	SearchKind,
 	SessionInfo,
 	Settings,
+	StatsReport,
 	TemplatePreview,
 	TrackItem,
 	Verdict,
@@ -120,6 +121,9 @@ export const api = {
 	albumTracks: (id: string) => get<TrackItem[]>(`/api/albums/${encodeURIComponent(id)}/tracks`),
 	playlistTracks: (id: number) => get<TrackItem[]>(`/api/playlists/${id}/tracks`),
 	artistAlbums: (id: number) => get<AlbumItem[]>(`/api/artists/${id}/albums`),
+
+	// ─── Statistics ───
+	stats: () => get<StatsReport>('/api/stats'),
 
 	// ─── Downloads ───
 	downloads: () =>

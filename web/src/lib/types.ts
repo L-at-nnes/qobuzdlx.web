@@ -16,6 +16,69 @@ export interface AccessStatus {
 	locked_out_seconds: number;
 }
 
+// ─── Statistics ───
+
+/** Why the queue held back: how many times, and for how long in all. */
+export interface Hold {
+	count: number;
+	seconds: number;
+}
+
+/** A period, boiled down. */
+export interface StatsSummary {
+	bytes: number;
+	tracks: number;
+	albums: number;
+	skipped: number;
+	failed: number;
+	/** How long something was being received. */
+	active_seconds: number;
+	/** Bytes a second over the time something was being received. */
+	average_bps: number;
+	peak_bps: number;
+	holds: Record<string, Hold>;
+}
+
+/** An hour or a day of a chart. */
+export interface StatsBar {
+	/** Where it starts, in Unix seconds. */
+	at: number;
+	bytes: number;
+	tracks: number;
+	albums: number;
+}
+
+export interface StatsReport {
+	/** When the first thing was counted, in Unix seconds. */
+	since: number | null;
+	day: StatsSummary;
+	week: StatsSummary;
+	month: StatsSummary;
+	all: StatsSummary;
+	/** The last 24 hours, the current hour last. */
+	hourly: StatsBar[];
+	/** The last 30 periods of 24 hours, ending now. */
+	daily: StatsBar[];
+	/** By the quality that was served, over the whole history. */
+	qualities: Record<string, { tracks: number; bytes: number }>;
+	live: {
+		running: boolean;
+		bytes_per_second: number;
+		wait: Progress['wait'];
+	};
+	limits: {
+		/** 0 when there is none. */
+		daily_limit_bytes: number;
+		used_bytes: number;
+		next_reset_at: number | null;
+		/** 0 when there is none. */
+		tracks_per_hour: number;
+		tracks_last_hour: number;
+		tracks_last_day: number;
+		ultra_patient: boolean;
+	};
+}
+
 export interface SessionInfo {
 	signed_in: boolean;
 	account: Account | null;
