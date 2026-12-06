@@ -57,6 +57,8 @@
 					'invalid_artwork_size',
 					'missing_download_directory',
 					'download_directory_not_absolute',
+					'incomplete_directory_not_absolute',
+					'incomplete_directory_is_download_directory',
 					'invalid_templates',
 					'invalid_rate_limit'
 				].includes(error.code);

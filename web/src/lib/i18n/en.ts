@@ -309,6 +309,10 @@ export const en = {
 	'settings.error.invalid_artwork_size': 'A cover is 50 to 600 pixels wide, or the original.',
 	'settings.error.missing_download_directory': 'Give a download folder.',
 	'settings.error.download_directory_not_absolute': 'The download folder must be an absolute path.',
+	'settings.error.incomplete_directory_not_absolute':
+		'The folder of unfinished downloads must be an absolute path.',
+	'settings.error.incomplete_directory_is_download_directory':
+		'The folder of unfinished downloads must not be the download folder.',
 	'settings.error.invalid_templates': 'A naming template cannot be used. See the naming section.',
 
 	'settings.general': 'General',
@@ -317,6 +321,9 @@ export const en = {
 	'settings.general.directory': 'Download folder',
 	'settings.general.directory.hint':
 		'An absolute path on the server. In a container, a folder of the mounted volume.',
+	'settings.general.incomplete': 'Folder of unfinished downloads',
+	'settings.general.incomplete.hint':
+		'Optional. Albums are written here, then moved to the download folder once they are whole, so that a program watching that folder only sees finished albums. Better on the same volume. Empty: albums are written in place.',
 	'settings.general.quality': 'Quality',
 	'settings.general.quality.hint':
 		'Qobuz serves the best quality a release has, up to the one chosen. The log tells what was really served. FLAC never falls back to MP3.',

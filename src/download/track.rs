@@ -54,12 +54,18 @@ pub const TEMP_PREFIX: &str = "qbdlx_downloading-";
 /// leaves it alone.
 pub const PARTIAL_DIR: &str = ".qobuzdlx-partial";
 
-/// Where partial files live until they are complete: next to the music, on the same volume. A
+/// Where partial files live until they are complete: next to the music (or next to the albums being
+/// staged), on the same volume. A
 /// finished file then takes its place by being renamed, which either happens or does not: a track
 /// is never half there under its own name, and it is written to the disk once, not twice.
 #[must_use]
 pub fn partial_dir(settings: &Settings) -> PathBuf {
-    settings.download.directory.join(PARTIAL_DIR)
+    let download = &settings.download;
+    if download.is_staging() {
+        download.incomplete_directory.join(PARTIAL_DIR)
+    } else {
+        download.directory.join(PARTIAL_DIR)
+    }
 }
 
 /// Everything a track download works with.
@@ -97,6 +103,9 @@ pub struct TrackResult {
     pub path: PathBuf,
     /// The file was there already and was left as it is.
     pub already_existed: bool,
+    /// What extensions are to be told once the file is where `path` says: set when the album is
+    /// staged and the file is not there yet.
+    pub saved: Option<TrackSaved>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -216,13 +225,16 @@ impl Context<'_> {
             request.suffix,
         );
 
-        if self.settings.advanced.duplicates == DuplicateMode::Skip && wanted.exists() {
+        if self.settings.advanced.duplicates == DuplicateMode::Skip
+            && self.settings.download.holds(&wanted)
+        {
             self.reporter.log(LogEvent::FileExists {
                 number: request.track.track_number,
             });
             return Ok(TrackResult {
                 path: wanted,
                 already_existed: true,
+                saved: None,
             });
         }
 
@@ -302,9 +314,7 @@ impl Context<'_> {
             );
             let cover = request.cover.filter(|_| settings.tags.cover);
             self.tag(temp, values, cover).await?;
-            place(temp, wanted, settings.advanced.duplicates)
-                .await
-                .map_err(TrackError::Io)
+            place(temp, wanted, settings).await.map_err(TrackError::Io)
         }
         .await;
         let _ = tokio::fs::remove_file(temp).await;
@@ -316,11 +326,18 @@ impl Context<'_> {
             megabytes_per_second: received.transfer.megabytes_per_second(),
         });
         self.reporter.log(LogEvent::Done);
-        self.reporter
-            .track_saved(saved(request, &target, received.quality));
+        let saved = saved(request, &target, received.quality);
+        // An album that is staged is not in its place yet: extensions hear of it when it is
+        let saved = if settings.download.is_staging() {
+            Some(saved)
+        } else {
+            self.reporter.track_saved(saved);
+            None
+        };
         Ok(TrackResult {
             path: target,
             already_existed: false,
+            saved,
         })
     }
 
@@ -541,23 +558,26 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
         .map_err(io::Error::other)
 }
 
-/// Moves the finished file to its place and returns where it ended up.
-async fn place(temp: &Path, wanted: PathBuf, duplicates: DuplicateMode) -> io::Result<PathBuf> {
-    if let Some(directory) = wanted.parent() {
-        tokio::fs::create_dir_all(directory).await?;
-    }
-    let target = if duplicates == DuplicateMode::Rename {
-        free_name(wanted)
+/// Moves the finished file to its place, or to the incomplete folder when albums are staged, and
+/// returns the name it will have in its place.
+async fn place(temp: &Path, wanted: PathBuf, settings: &Settings) -> io::Result<PathBuf> {
+    let download = &settings.download;
+    let target = if settings.advanced.duplicates == DuplicateMode::Rename {
+        free_name(wanted, |path| download.holds(path))
     } else {
         wanted
     };
-    move_file(temp, &target).await?;
+    let written = download.staged(&target);
+    if let Some(directory) = written.parent() {
+        tokio::fs::create_dir_all(directory).await?;
+    }
+    move_file(temp, &written).await?;
     Ok(target)
 }
 
 /// `name.flac`, or `name (1).flac`, `name (2).flac`... the first one that is free.
-fn free_name(wanted: PathBuf) -> PathBuf {
-    if !wanted.exists() {
+fn free_name(wanted: PathBuf, taken: impl Fn(&Path) -> bool) -> PathBuf {
+    if !taken(&wanted) {
         return wanted;
     }
     let stem = wanted
@@ -572,7 +592,7 @@ fn free_name(wanted: PathBuf) -> PathBuf {
     let mut counter = 1;
     loop {
         let candidate = wanted.with_file_name(format!("{stem} ({counter}){extension}"));
-        if !candidate.exists() {
+        if !taken(&candidate) {
             return candidate;
         }
         counter += 1;
@@ -581,7 +601,7 @@ fn free_name(wanted: PathBuf) -> PathBuf {
 
 /// Renames, or copies when the two places are on different volumes (a folder of the library that is
 /// mounted from elsewhere).
-async fn move_file(from: &Path, to: &Path) -> io::Result<()> {
+pub(super) async fn move_file(from: &Path, to: &Path) -> io::Result<()> {
     if tokio::fs::rename(from, to).await.is_ok() {
         return Ok(());
     }
