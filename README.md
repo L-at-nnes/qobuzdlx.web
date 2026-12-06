@@ -42,6 +42,10 @@ I rewrote it because I was not happy with the interface or with the language it 
 - **Time left.** A queue of thousands of albums says how long it still needs, as a range and a finishing time, learned from the albums it has finished (albums of ten tracks and of five hundred alike), and counting the waits and long breaks of the settings. See [Time left](#time-left).
 - **Resilient transfers.** The Qobuz CDN cuts connections after a few megabytes; a download goes on from where it stopped. Every FLAC file is decoded after the transfer to be sure it is whole, and a damaged file is fetched again. A track in progress is written in a hidden folder of the download folder (`.qobuzdlx-partial`) and takes its place by being renamed: it is never half there under its own name, whatever stops the server.
 - **Albums that appear whole.** Optionally, give a folder for unfinished downloads in the settings: an album is written there and moved to the download folder once it is complete, so a program that watches the library never picks up half an album. Tracks left there by an item that stopped are reused by the next try.
+
+<p align="center">
+  <img src="docs/screenshots/settings-folders-light.png" alt="The general settings: the download folder and the folder of unfinished downloads" width="430">
+</p>
 - **Tags and covers.** Vorbis comments and ID3v2.4 with every tag switchable, embedded and saved covers at a size you choose, parental advisory markers, optional repair of the missing FLAC checksum. The optional comment is your own text and is visible wherever you share the file.
 - **Naming you control.** Templates with more than thirty variables for artist, album, track, compilation, playlist and disc folders, tried live on an invented release, with the problems of each template pointed out. A template can never leave the download folder.
 - **Playlists** keep their order: tracks numbered by position if you wish, one `.m3u8` per playlist with relative paths, and tracks of the same name from different albums never overwrite each other.
