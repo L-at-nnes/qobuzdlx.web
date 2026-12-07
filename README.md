@@ -53,6 +53,7 @@ I rewrote it because I was not happy with the interface or with the language it 
 - **A live view** of the current album and transfer speed. Open **Log** for dated entries, the reason and planned end of a wait, or a text export. The queue and log show existing files and unavailable tracks separately.
 - **French and English**, two themes (dark and light, following the system or chosen by hand), usable on a phone and installable from the browser.
 - **Extensions.** React to a track saved, an album finished or an empty queue with a program, a webhook or a bit of Rust, without touching the download code. Add one by dropping a folder: see [Extensions](#extensions).
+- **DroppedNeedle.** A plugin makes QobuzDLX a download source of [DroppedNeedle](https://github.com/DroppedNeedle/DroppedNeedle), so that the people who request albums there never see QobuzDLX: see [DroppedNeedle](#droppedneedle).
 - **Protected access.** An optional password (Argon2id, with a progressive lock after wrong attempts and cookies signed by a key kept on disk) keeps the interface, and the Qobuz account behind it, to those who know it. The Qobuz password, if you let it be kept, is enciphered.
 
 <p align="center">
@@ -515,6 +516,12 @@ There are three kinds, and the first two are added without recompiling: a **comm
 
 The container image has no shell, so in it a webhook is the easy way; see the guide for programs. The complete guide, with the manifest, every event, Docker, Rust, guarantees and troubleshooting, is in [docs/extensions.md](docs/extensions.md), and two examples are in [examples/extensions/](examples/extensions). `GET /api/extensions` lists what is loaded.
 
+## DroppedNeedle
+
+[DroppedNeedle](https://github.com/DroppedNeedle/DroppedNeedle) is a music server where people request albums. A plugin in [`plugins/droppedneedle/`](plugins/droppedneedle) lets it download them through QobuzDLX: DroppedNeedle searches the Qobuz catalogue and queues the album in QobuzDLX, which downloads it as usual into a folder both share, and DroppedNeedle imports the files. QobuzDLX itself does not change and needs nothing set; the plugin runs inside DroppedNeedle.
+
+To use it: mount QobuzDLX's download folder in DroppedNeedle too, copy `plugin.py` and `plugin.toml` into DroppedNeedle's plugin folder as `qobuzdlx/`, then enable it in *Settings, Plugins* with the address and password of QobuzDLX. The guide, with a Docker Compose example, the limits and troubleshooting, is [docs/droppedneedle.md](docs/droppedneedle.md).
+
 ## How it is organised
 
 | Path | What it holds |
@@ -527,6 +534,7 @@ The container image has no shell, so in it a webhook is the easy way; see the gu
 | `src/web/` | The HTTP API, the live events, and the interface served from the executable |
 | `web/` | The interface (SvelteKit, built to static files) |
 | `examples/extensions/` | Ready-to-copy extensions |
+| `plugins/droppedneedle/` | The plugin that makes QobuzDLX a download source of DroppedNeedle, with its tests |
 | `tests/` | Integration tests against a scripted fake of Qobuz and its CDN: no network, no account |
 
 ## Credits and license
