@@ -1,0 +1,356 @@
+"""QobuzDLX as a download source for DroppedNeedle.
+
+Two capabilities, in "folder mode" (the plugin reports no file names up front):
+
+* ``indexer``: looks an album up in the Qobuz catalogue through the API of a QobuzDLX server
+  and scores each result against what DroppedNeedle asked for.
+* ``download_client``: queues the chosen album in QobuzDLX, follows it, and, once it is done, tells
+  DroppedNeedle which files it wrote.
+
+The plugin only talks to the public HTTP API of QobuzDLX. Nothing in QobuzDLX changes.
+"""
+
+import asyncio
+import json
+import os
+import time
+from pathlib import Path
+
+from droppedneedle_plugin import (
+    DownloadFailure,
+    DownloadMaterialization,
+    DownloadTaskStatus,
+    EnqueueRequest,
+    IndexerResult,
+    PluginSearchResult,
+    ServiceStatus,
+    TaskHandle,
+)
+
+DEFAULT_URL = "http://qobuzdlx:8080"
+COOKIE = "qbdlx_access"
+ALBUM_PREFIX = "https://play.qobuz.com/album/"
+AUDIO_EXTENSIONS = {".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav"}
+
+# QobuzDLX goes through its queue one item at a time, so the files of an album are the audio files
+# written between its start and its end. The margins absorb the rounding of the timestamps.
+BEFORE_START_SECONDS = 2
+AFTER_END_SECONDS = 2
+
+# How much of the queue is read to find an album: the running item is always in it.
+QUEUE_PENDING = 500
+QUEUE_FINISHED = 200
+
+SEARCH_LIMIT = 10
+
+
+class QobuzdlxError(Exception):
+    """QobuzDLX refused, or could not be reached."""
+
+
+class QobuzdlxPlugin:
+    def __init__(self, context):
+        self.ctx = context
+        self._cookie = ""
+
+    # -- settings --
+
+    def _base(self) -> str:
+        url = (self.ctx.settings.get("qobuzdlx_url") or DEFAULT_URL).strip().rstrip("/")
+        return url
+
+    def _password(self) -> str:
+        return self.ctx.settings.get("password") or ""
+
+    def _downloads_dir(self) -> Path | None:
+        raw = (self.ctx.settings.get("downloads_dir") or "").strip()
+        return Path(raw) if raw else None
+
+    def is_configured(self) -> bool:
+        return self._downloads_dir() is not None
+
+    # -- talking to QobuzDLX --
+
+    async def _send(self, method: str, path: str, **kwargs):
+        headers = {"Cookie": f"{COOKIE}={self._cookie}"} if self._cookie else {}
+        timeout = kwargs.pop("timeout", 30.0)
+        try:
+            response = await self.ctx.http.request(
+                method, f"{self._base()}{path}", headers=headers, timeout=timeout, **kwargs
+            )
+        except Exception as exc:  # noqa: BLE001 - a refused connection, a timeout, a bad address
+            raise QobuzdlxError(f"QobuzDLX is unreachable at {self._base()}: {exc}") from exc
+        self._keep_cookie(response)
+        return response
+
+    def _keep_cookie(self, response) -> None:
+        """Remembers the token QobuzDLX hands out when the password is right, or renews."""
+        for name, value in response.headers.items():
+            if name.lower() != "set-cookie":
+                continue
+            first = value.split(";", 1)[0]
+            key, _, token = first.partition("=")
+            if key.strip() == COOKIE and token:
+                self._cookie = token.strip()
+
+    async def _unlock(self) -> None:
+        password = self._password()
+        if not password:
+            raise QobuzdlxError("QobuzDLX is locked: set the password in the settings of the plugin")
+        response = await self._send("POST", "/api/access/unlock", json={"password": password})
+        if response.status_code != 200 or not self._cookie:
+            raise QobuzdlxError(f"QobuzDLX refused the password (HTTP {response.status_code})")
+
+    async def _call(self, method: str, path: str, **kwargs):
+        """One request to the API, unlocking first when QobuzDLX asks for it."""
+        response = await self._send(method, f"/api{path}", **kwargs)
+        if response.status_code == 401 and self._error_code(response) == "locked":
+            await self._unlock()
+            response = await self._send(method, f"/api{path}", **kwargs)
+        if response.status_code >= 400:
+            raise QobuzdlxError(self._explain(response))
+        return response
+
+    @staticmethod
+    def _body(response) -> dict:
+        try:
+            body = response.json()
+        except ValueError:
+            return {}
+        return body if isinstance(body, dict) else {}
+
+    def _error_code(self, response) -> str:
+        return str(self._body(response).get("error") or "")
+
+    def _explain(self, response) -> str:
+        message = self._body(response).get("message")
+        return f"QobuzDLX answered HTTP {response.status_code}" + (f": {message}" if message else "")
+
+    # -- health --
+
+    async def health_check(self) -> ServiceStatus:
+        if not self.is_configured():
+            return ServiceStatus(status="error", message="the downloads folder is not set")
+        try:
+            session = (await self._call("GET", "/session", timeout=10.0)).json()
+        except QobuzdlxError as exc:
+            return ServiceStatus(status="error", message=str(exc))
+        if not session.get("signed_in"):
+            return ServiceStatus(
+                status="error", message="QobuzDLX is not signed in to Qobuz: sign in from its own page"
+            )
+        directory = self._downloads_dir()
+        if not directory.is_dir():
+            return ServiceStatus(status="error", message=f"{directory} is not a folder this plugin can see")
+        return ServiceStatus(status="ok")
+
+    # -- indexer --
+
+    async def search_album(
+        self,
+        artist_name: str,
+        album_title: str,
+        year: int | None = None,
+        track_count: int | None = None,
+        *,
+        timeout: float = 30.0,
+    ) -> list[IndexerResult]:
+        if not self.is_configured():
+            return []
+        query = f"{artist_name or ''} {album_title or ''}".strip()
+        if not query:
+            return []
+        try:
+            response = await self._call(
+                "GET", "/search/albums", params={"q": query, "limit": SEARCH_LIMIT}, timeout=timeout
+            )
+            albums = response.json().get("items", [])
+        except (QobuzdlxError, ValueError) as exc:
+            self.ctx.logger.warning("search failed: %s", exc)
+            return []
+
+        results = []
+        for album in albums:
+            url = album.get("url") or ""
+            if not url.startswith(ALBUM_PREFIX):
+                continue
+            shown = f"{album.get('artist', '')} - {album.get('title', '')}"
+            if album.get("version"):
+                shown += f" ({album['version']})"
+            score = self._score(album, artist_name, album_title, year, track_count)
+            payload = json.dumps(
+                {
+                    "url": url,
+                    "label": shown,
+                    "sub_label": album.get("artist") or None,
+                    "thumbnail": album.get("thumbnail") or None,
+                }
+            )
+            results.append(
+                IndexerResult(
+                    source="plugin:qobuzdlx",
+                    plugin=PluginSearchResult(title=shown, score=score, payload=payload),
+                )
+            )
+        return results
+
+    async def search_track(self, *args, **kwargs) -> list[IndexerResult]:
+        return []
+
+    def _score(self, album: dict, artist: str, title: str, year, track_count) -> float:
+        candidate = f"{album.get('artist', '')} {album.get('title', '')} {album.get('version') or ''}"
+        score = self.ctx.scoring.album_match(artist or "", title or "", candidate)
+        # Editions of one album look alike: the track count and the year tell them apart
+        wanted_count, count = track_count or 0, album.get("tracks_count") or 0
+        if wanted_count and count and wanted_count != count:
+            score -= 0.05
+        released = (album.get("release_date") or "")[:4]
+        if year and released and str(year) != released:
+            score -= 0.03
+        return round(max(0.0, min(1.0, score)), 4)
+
+    # -- download client --
+
+    @staticmethod
+    def _wanted(payload: str) -> dict:
+        try:
+            wanted = json.loads(payload)
+        except (TypeError, ValueError):
+            wanted = None
+        return wanted if isinstance(wanted, dict) else {"url": payload}
+
+    async def enqueue(self, request: EnqueueRequest) -> TaskHandle:
+        wanted = self._wanted(request.payload)
+        url = wanted.get("url") or ""
+        if not url.startswith(ALBUM_PREFIX):
+            raise DownloadFailure("this result is not a Qobuz album", fault="source")
+        item = {key: wanted[key] for key in ("url", "label", "sub_label", "thumbnail") if wanted.get(key)}
+        try:
+            counts = (await self._call("POST", "/downloads", json={"items": [item]})).json()
+        except QobuzdlxError as exc:
+            raise DownloadFailure(str(exc), fault="local") from exc
+        if counts.get("invalid"):
+            raise DownloadFailure(f"QobuzDLX does not accept {url}", fault="source")
+        return TaskHandle(
+            source=request.source,
+            job_name=request.job_name or f"droppedneedle-{request.task_id}",
+            plugin_token=request.payload,
+        )
+
+    async def _item(self, handle: TaskHandle) -> dict | None:
+        """The queue entry of an album, or None when QobuzDLX no longer holds it."""
+        url = self._wanted(handle.plugin_token).get("url")
+        response = await self._call(
+            "GET", "/downloads", params={"pending": QUEUE_PENDING, "finished": QUEUE_FINISHED}
+        )
+        return next((item for item in response.json().get("queue", []) if item.get("url") == url), None)
+
+    async def get_status(self, handle: TaskHandle) -> DownloadTaskStatus:
+        task_id = (handle.job_name or "").removeprefix("droppedneedle-")
+        try:
+            item = await self._item(handle)
+        except QobuzdlxError as exc:
+            raise DownloadFailure(str(exc), fault="local") from exc
+        if item is None:
+            raise DownloadFailure("the album is no longer in the QobuzDLX queue", fault="local")
+
+        written = item.get("downloaded", 0) + item.get("skipped", 0) + item.get("already_there", 0)
+        status = DownloadTaskStatus(
+            task_id=task_id,
+            files_completed=written,
+            files_failed=len(item.get("failures") or []),
+            bytes_downloaded=item.get("bytes", 0),
+            has_active_transfer=item.get("status") == "running",
+        )
+        match item.get("status"):
+            case "pending":
+                status.status = "queued"
+            case "running":
+                status.status = "downloading"
+            case "completed":
+                status.status = "completed"
+                status.files_total = written
+                status.bytes_total = item.get("bytes", 0)
+                status.progress_percent = 100.0
+                status.succeeded_filenames = [path.name for path in await self._files(item)]
+            case _:
+                status.status = "failed"
+                status.error = item.get("error") or f"QobuzDLX ended it as {item.get('status')}"
+        return status
+
+    async def inspect_materialization(self, handle: TaskHandle) -> DownloadMaterialization:
+        directory = self._downloads_dir()
+        healthy = directory is not None and directory.is_dir()
+        try:
+            item = await self._item(handle)
+        except QobuzdlxError:
+            item = None
+        if item is None:
+            return DownloadMaterialization(state="missing", mount_healthy=healthy)
+        match item.get("status"):
+            case "pending" | "running":
+                return DownloadMaterialization(state="active", mount_healthy=healthy)
+            case "completed":
+                files = await self._files(item)
+                if not files:
+                    # Nothing new was written: the album was already in the folder of QobuzDLX
+                    self.ctx.logger.warning("%s: no new file found", item.get("label"))
+                    return DownloadMaterialization(state="failed", mount_healthy=healthy)
+                return DownloadMaterialization(
+                    state="completed",
+                    workspace_path=os.path.commonpath([path.parent for path in files]),
+                    file_paths=[str(path) for path in files],
+                    mount_healthy=healthy,
+                )
+            case _:
+                return DownloadMaterialization(state="failed", mount_healthy=healthy)
+
+    async def _files(self, item: dict) -> list[Path]:
+        """The audio files QobuzDLX wrote while it was on this item."""
+        directory = self._downloads_dir()
+        started = item.get("started_at")
+        if directory is None or started is None:
+            return []
+        since = started - BEFORE_START_SECONDS
+        until = (item.get("finished_at") or time.time()) + AFTER_END_SECONDS
+        return await asyncio.to_thread(self._scan, directory, since, until)
+
+    @staticmethod
+    def _scan(directory: Path, since: float, until: float) -> list[Path]:
+        found = []
+        for folder, _, names in os.walk(directory):
+            for name in names:
+                path = Path(folder, name)
+                if path.suffix.lower() not in AUDIO_EXTENSIONS:
+                    continue
+                try:
+                    if since <= path.stat().st_mtime <= until:
+                        found.append(path)
+                except OSError:
+                    continue
+        return sorted(found)
+
+    async def abort(self, handle: TaskHandle) -> bool:
+        try:
+            item = await self._item(handle)
+            if item is None:
+                return False
+            if item.get("status") == "running":
+                await self._call("POST", "/downloads/cancel")
+            await self._call("DELETE", f"/downloads/{item['id']}")
+        except QobuzdlxError as exc:
+            self.ctx.logger.warning("abort failed: %s", exc)
+            return False
+        return True
+
+    async def discard_client_artifacts(self, handle: TaskHandle) -> bool:
+        """Forgets the album in the queue of QobuzDLX once DroppedNeedle is done with it."""
+        try:
+            item = await self._item(handle)
+            if item is None or item.get("status") in ("pending", "running"):
+                return False
+            await self._call("DELETE", f"/downloads/{item['id']}")
+        except QobuzdlxError as exc:
+            self.ctx.logger.warning("discard failed: %s", exc)
+            return False
+        return True

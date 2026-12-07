@@ -1,0 +1,34 @@
+[plugin]
+name = "qobuzdlx"
+display_name = "QobuzDLX"
+version = "1.0.0"
+api_version = 2
+entrypoint = "plugin:QobuzdlxPlugin"
+capabilities = ["download_client", "indexer"]
+description = "Downloads albums from Qobuz through a QobuzDLX server."
+author = "L-at-nnes"
+homepage = "https://github.com/L-at-nnes/qobuzdlx.web"
+
+[[capability]]
+id = "download_client"
+display_name = "QobuzDLX"
+
+[[capability]]
+id = "indexer"
+target_source = "plugin:qobuzdlx"
+
+[[settings]]
+key = "qobuzdlx_url"
+label = "QobuzDLX address"
+help = "Where DroppedNeedle reaches QobuzDLX, e.g. http://qobuzdlx:8080 (the default)."
+
+[[settings]]
+key = "password"
+label = "QobuzDLX password"
+help = "The ACCESS_PASSWORD of QobuzDLX. Leave empty if it has none."
+secret = true
+
+[[settings]]
+key = "downloads_dir"
+label = "Downloads folder"
+help = "The download folder of QobuzDLX, as DroppedNeedle sees it (the same volume mounted in both containers), e.g. /qobuzdlx-downloads."
