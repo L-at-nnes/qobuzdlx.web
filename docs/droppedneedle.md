@@ -1,0 +1,134 @@
+# DroppedNeedle
+
+[DroppedNeedle](https://github.com/DroppedNeedle/DroppedNeedle) is a self-hosted music server with requests: someone asks for an album, and DroppedNeedle finds it, downloads it and adds it to the library. The plugin in [`plugins/droppedneedle/`](../plugins/droppedneedle) makes QobuzDLX one of the places DroppedNeedle downloads from, so that the people who use DroppedNeedle never see QobuzDLX.
+
+**Nothing changes in QobuzDLX.** The plugin runs inside DroppedNeedle and only calls the HTTP API QobuzDLX already has. If you do not use DroppedNeedle, you can ignore all of this.
+
+- [How it works](#how-it-works)
+- [What you need](#what-you-need)
+- [Setting it up](#setting-it-up)
+- [The settings](#the-settings)
+- [How an album is chosen](#how-an-album-is-chosen)
+- [Limits](#limits)
+- [Security](#security)
+- [Troubleshooting](#troubleshooting)
+- [Developing it](#developing-it)
+
+## How it works
+
+```
+ a request in DroppedNeedle
+          │
+          ▼
+  plugin: search ──────────►  QobuzDLX  GET /api/search/albums
+          │                       (the Qobuz catalogue)
+          ▼
+  DroppedNeedle scores the results and picks one
+          │
+          ▼
+  plugin: enqueue ─────────►  QobuzDLX  POST /api/downloads
+  plugin: get_status ──────►  QobuzDLX  GET  /api/downloads   (until the album is done)
+          │
+          ▼
+  the audio files, in the folder QobuzDLX downloads into ──► DroppedNeedle imports them
+```
+
+QobuzDLX does the downloading, the tagging and the pacing exactly as it does for you: its quality, naming, rate-limit and VPN settings all apply. The plugin only asks it to queue an album and waits.
+
+## What you need
+
+- QobuzDLX **signed in to Qobuz** (open its page once; with *Remember* ticked it renews the session by itself, see [Renewing an expired session](../README.md#renewing-an-expired-session)).
+- DroppedNeedle with plugins (plugin API 2, DroppedNeedle 3 and later) and Python in its image, which the official image has.
+- **One folder seen by both containers**: the download folder of QobuzDLX, also mounted in DroppedNeedle. This is how the files get from one to the other.
+- DroppedNeedle able to reach QobuzDLX over the network (the same Docker network is enough).
+
+## Setting it up
+
+1. **Put both services side by side**, sharing the folder. [`plugins/droppedneedle/docker-compose.example.yml`](../plugins/droppedneedle/docker-compose.example.yml) is a complete example; the parts that matter are:
+
+   ```yaml
+   qobuzdlx:
+     volumes:
+       - ./music:/downloads
+   droppedneedle:
+     volumes:
+       - ./plugins:/app/plugins          # plugins must survive a recreated container
+       - ./music:/qobuzdlx-downloads     # the same folder
+   ```
+
+   Give both containers the same user (`PUID` and `PGID` for DroppedNeedle, `user:` for QobuzDLX): DroppedNeedle has to read the files, and moves them when it imports them.
+
+2. **Copy the plugin** into DroppedNeedle's plugin folder, as `qobuzdlx`:
+
+   ```bash
+   mkdir -p plugins/qobuzdlx
+   cp plugins/droppedneedle/plugin.py plugins/droppedneedle/plugin.toml plugins/qobuzdlx/
+   ```
+
+   (DroppedNeedle can also install a plugin from a GitHub address, but only when `plugin.toml` is at the root of the repository, which is not the case here. Copying the two files is the way.)
+
+3. **Sign in to Qobuz in QobuzDLX** (`http://localhost:8080`), if it is not yet.
+
+4. **Enable the plugin** in DroppedNeedle: *Settings, Plugins*, *QobuzDLX*, fill in [the settings](#the-settings), switch it on and save. The card shows its health: green when QobuzDLX answers and is signed in to Qobuz and the folder is there; otherwise the card says what is missing.
+
+5. **Put it in the source list**: *Settings*, the download sources, where `plugin:qobuzdlx` now appears. Sources not listed are tried after the listed ones, so you can have it first, or as the fallback of another source.
+
+6. Request an album in DroppedNeedle. It shows up in the queue of QobuzDLX with its title, goes through it like any other, and ends in DroppedNeedle's library.
+
+## The settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| QobuzDLX address | `http://qobuzdlx:8080` | Where DroppedNeedle reaches QobuzDLX. With both in one compose file, the service name works |
+| QobuzDLX password | empty | The `ACCESS_PASSWORD` of QobuzDLX. Stored encrypted by DroppedNeedle. Leave empty if QobuzDLX has no password |
+| Downloads folder | none, required | The download folder of QobuzDLX **as DroppedNeedle sees it**, for example `/qobuzdlx-downloads`. Only this folder is read |
+
+## How an album is chosen
+
+DroppedNeedle asks for an artist and an album title (and sometimes a year and a track count). The plugin searches Qobuz with them and gives each result a score from 0 to 1:
+
+- the share of the wanted artist and title words found in the result;
+- minus 0.05 when the track count is known and differs (a deluxe edition against the standard one);
+- minus 0.03 when the year is known and differs.
+
+DroppedNeedle then applies its own policy to the scores: by default it downloads by itself from 0.70, offers the result for a person to confirm from 0.50, and shows lower ones last with the reason. Those cut-offs are in DroppedNeedle's download policy settings. The plugin only ranks; it does not decide.
+
+## Limits
+
+- **Albums only.** A request for a single track finds nothing in this source.
+- **The quality is QobuzDLX's.** The plugin does not say whether a result is lossless: QobuzDLX decides by its own settings (and falls back as it does for you), and DroppedNeedle judges the files when they land.
+- **It finds the files by time.** QobuzDLX goes through its queue one item at a time, so the plugin takes the audio files written between the start and the end of the album (two seconds of margin each side). Two consequences:
+  - An album **already in QobuzDLX's folder** writes nothing new, so there is nothing to hand over: the download fails with a message and DroppedNeedle tries its next source. Delete the folder, or let DroppedNeedle's library be the only place albums land.
+  - Do not touch the files in the download folder while an album is running (copying other music in, touching dates).
+- **It follows the queue of QobuzDLX.** If someone clears the finished items of QobuzDLX before DroppedNeedle has seen the album end, the album is reported lost and DroppedNeedle tries again elsewhere.
+- QobuzDLX's own pacing applies: an album waits behind what is already queued, and behind a [rate-limit break](../README.md#the-anti-rate-limit-settings) if there is one. DroppedNeedle waits with it.
+
+## Security
+
+DroppedNeedle plugins are not sandboxed: a plugin runs as a program on the DroppedNeedle server. This one is two short files, `plugin.py` and `plugin.toml`; read them before you copy them. It talks only to the address you give it, with the password you give it, and writes nothing: it reads the file names in the download folder.
+
+QobuzDLX is not changed, and the plugin enters it the way a browser does: it unlocks with the password, keeps the cookie in memory and sends it back. Your Qobuz account is never given to DroppedNeedle.
+
+## Troubleshooting
+
+| Symptom (card of the plugin) | Likely cause |
+|---|---|
+| `QobuzDLX is unreachable at ...` | Wrong address, or the containers do not share a network. Try `docker exec droppedneedle` and `curl http://qobuzdlx:8080/healthz` |
+| `QobuzDLX is locked` / `refused the password` | The password setting is empty or not the `ACCESS_PASSWORD` |
+| `QobuzDLX is not signed in to Qobuz` | Open QobuzDLX in a browser and sign in |
+| `... is not a folder this plugin can see` | The volume is not mounted in DroppedNeedle, or the path in the settings differs from the mount |
+| The album is queued in QobuzDLX but DroppedNeedle never imports it | DroppedNeedle cannot read the files: same user for both containers, same folder mounted. The DroppedNeedle log says what the importer refused |
+| `no new file found` in the log | The album was already in QobuzDLX's folder, see [Limits](#limits) |
+| Never picked by itself | Its score is under DroppedNeedle's cut-off: look at the result in a manual search, and at the title Qobuz gives the album |
+
+The log of DroppedNeedle tags the plugin's lines with `plugin=qobuzdlx`.
+
+## Developing it
+
+The tests run the plugin against a fake QobuzDLX server, with a small stand-in for the module DroppedNeedle provides; they need only Python 3.11:
+
+```bash
+python -m unittest discover -s plugins/droppedneedle/tests
+```
+
+The protocol and the capabilities are described in DroppedNeedle's [PLUGINS.md](https://github.com/DroppedNeedle/DroppedNeedle/blob/main/PLUGINS.md).
