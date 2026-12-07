@@ -1,0 +1,36 @@
+# QobuzDLX and DroppedNeedle side by side, sharing the folder QobuzDLX downloads into.
+# See docs/droppedneedle.md. Put ACCESS_PASSWORD in a .env file next to this one.
+services:
+  qobuzdlx:
+    image: ghcr.io/l-at-nnes/qobuzdlx.web:latest
+    container_name: qobuzdlx
+    environment:
+      ACCESS_PASSWORD: ${ACCESS_PASSWORD:?set a password of 8 characters or more}
+    ports:
+      - "127.0.0.1:8080:8080"        # to sign in to Qobuz from your browser, once
+    volumes:
+      - config:/config
+      - ./music:/downloads           # the folder both containers share
+    user: "1000:1000"                # the same user as DroppedNeedle below (PUID and PGID)
+    restart: unless-stopped
+
+  droppedneedle:
+    image: droppedneedle/droppedneedle:latest
+    container_name: droppedneedle
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - PORT=8688
+    ports:
+      - "8688:8688"
+    volumes:
+      - dn-config:/app/config
+      - dn-cache:/app/cache
+      - ./plugins:/app/plugins       # holds plugins/qobuzdlx, a copy of this folder
+      - ./music:/qobuzdlx-downloads  # the same folder as /downloads above
+    restart: unless-stopped
+
+volumes:
+  config:
+  dn-config:
+  dn-cache:
