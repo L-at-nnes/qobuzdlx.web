@@ -56,7 +56,7 @@ QobuzDLX does the downloading, the tagging and the pacing exactly as it does for
        - ./music:/qobuzdlx-downloads     # the same folder
    ```
 
-   Give both containers the same user (`PUID` and `PGID` for DroppedNeedle, `user:` for QobuzDLX): DroppedNeedle has to read the files, and moves them when it imports them.
+   Give both containers the same user (`PUID` and `PGID` for DroppedNeedle, `user:` for QobuzDLX): DroppedNeedle has to read the files, and may move them when it imports them.
 
 2. **Copy the plugin** into DroppedNeedle's plugin folder, as `qobuzdlx`:
 
