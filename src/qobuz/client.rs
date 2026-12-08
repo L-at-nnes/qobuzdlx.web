@@ -90,6 +90,11 @@ struct Inner {
     events: broadcast::Sender<SessionEvent>,
 }
 
+/// Room for a response head, since the default of 100 headers / ~400 KiB makes the CDN's reply to
+/// some track files fail with "message head is too large".
+const MAX_RESPONSE_HEADERS: usize = 1024;
+const MAX_RESPONSE_HEAD_BYTES: usize = 4 * 1024 * 1024;
+
 impl Client {
     /// Builds a client for the given endpoints.
     ///
@@ -114,6 +119,12 @@ impl Client {
     pub fn http_transport_via(proxy: Option<&str>) -> wreq::Result<wreq::Client> {
         let mut builder = wreq::Client::builder()
             .emulation(profile::emulation())
+            .http1_options(
+                wreq::http1::Http1Options::builder()
+                    .max_headers(MAX_RESPONSE_HEADERS)
+                    .max_buf_size(MAX_RESPONSE_HEAD_BYTES)
+                    .build(),
+            )
             .connect_timeout(Duration::from_secs(15));
         if let Some(proxy) = proxy {
             builder = builder.no_proxy().proxy(wreq::Proxy::all(proxy)?);
