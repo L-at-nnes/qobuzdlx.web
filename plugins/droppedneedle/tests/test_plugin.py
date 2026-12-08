@@ -254,6 +254,46 @@ class PluginTests(unittest.TestCase):
         self.assertTrue(run(self.plugin.discard_client_artifacts(self.handle())))
         self.assertEqual(self.server.state["queue"], [])
 
+    def finished(self, start):
+        self.queue(status="completed", started_at=start, finished_at=start + 30)
+
+    def test_discard_sweeps_the_cover_and_the_empty_folders_once_the_music_is_gone(self):
+        start = int(time.time()) - 100
+        cover = self.write("Miles Davis/Kind of Blue/cover.jpg", start + 5)
+        booklet = self.write("Miles Davis/Kind of Blue/booklet.pdf", start + 40 - 12)
+        self.finished(start)
+        self.assertTrue(run(self.plugin.discard_client_artifacts(self.handle())))
+        self.assertFalse(cover.exists())
+        self.assertFalse(booklet.exists())
+        self.assertFalse((self.downloads / "Miles Davis").exists())
+        self.assertTrue(self.downloads.is_dir())
+
+    def test_discard_keeps_the_cover_while_the_music_is_there(self):
+        start = int(time.time()) - 100
+        cover = self.write("Miles Davis/Kind of Blue/cover.jpg", start + 5)
+        self.write("Miles Davis/Kind of Blue/01.flac", start + 10)
+        self.finished(start)
+        run(self.plugin.discard_client_artifacts(self.handle()))
+        self.assertTrue(cover.exists())
+
+    def test_discard_keeps_what_was_not_written_for_this_album(self):
+        start = int(time.time()) - 100
+        other = self.write("Other/Album/cover.jpg", start - 500)
+        mine = self.write("Miles Davis/Kind of Blue/cover.jpg", start + 5)
+        notes = self.write("Miles Davis/Kind of Blue/notes.txt", start + 5)
+        self.finished(start)
+        run(self.plugin.discard_client_artifacts(self.handle()))
+        self.assertTrue(other.exists())
+        self.assertFalse(mine.exists())
+        self.assertTrue(notes.exists())
+
+    def test_discard_sweeps_nothing_when_the_album_failed(self):
+        start = int(time.time()) - 100
+        cover = self.write("Miles Davis/Kind of Blue/cover.jpg", start + 5)
+        self.queue(status="failed", started_at=start, finished_at=start + 30)
+        run(self.plugin.discard_client_artifacts(self.handle()))
+        self.assertTrue(cover.exists())
+
     def test_without_a_password_set_a_locked_server_is_explained(self):
         self.settings["password"] = ""
         self.assertIn("locked", run(self.plugin.health_check()).message)
