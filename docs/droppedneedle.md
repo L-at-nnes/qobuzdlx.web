@@ -33,6 +33,8 @@
   the audio files, in the folder QobuzDLX downloads into ──► DroppedNeedle imports them
 ```
 
+When DroppedNeedle has imported the album, it tells the plugin to let go of it. The plugin then [tidies up](#tidying-up) and removes the album from the queue of QobuzDLX.
+
 QobuzDLX does the downloading, the tagging and the pacing exactly as it does for you: its quality, naming, rate-limit and VPN settings all apply. The plugin only asks it to queue an album and waits.
 
 ## What you need
@@ -82,6 +84,16 @@ QobuzDLX does the downloading, the tagging and the pacing exactly as it does for
 | QobuzDLX address | `http://qobuzdlx:8080` | Where DroppedNeedle reaches QobuzDLX. With both in one compose file, the service name works |
 | QobuzDLX password | empty | The `ACCESS_PASSWORD` of QobuzDLX. Stored encrypted by DroppedNeedle. Leave empty if QobuzDLX has no password |
 | Downloads folder | none, required | The download folder of QobuzDLX **as DroppedNeedle sees it**, for example `/qobuzdlx-downloads`. Only this folder is read |
+
+## Tidying up
+
+DroppedNeedle takes the music and fetches its own tags and cover, so QobuzDLX's `cover.jpg` (and the booklets, if you download them) would stay behind in an otherwise empty folder. Once the import is done, the plugin deletes them and then the folders left empty, up to but never including the downloads folder. It only does so when:
+
+- the files were written while that album was downloading (like the music, they are found by time);
+- they are a picture or a PDF (`.jpg`, `.jpeg`, `.png`, `.pdf`);
+- no music is left in the folder: if the import failed and DroppedNeedle keeps the tracks to retry, the cover stays with them.
+
+Anything else in the folder (a note you put there, another album) is left alone. This happens when the album is still in the queue of QobuzDLX; if you cleared it from there first, there is nothing to tell the plugin where to look, and the folder stays.
 
 ## How an album is chosen
 
