@@ -31,6 +31,8 @@ DEFAULT_URL = "http://qobuzdlx:8080"
 COOKIE = "qbdlx_access"
 ALBUM_PREFIX = "https://play.qobuz.com/album/"
 AUDIO_EXTENSIONS = {".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav"}
+# What QobuzDLX leaves next to the music (the cover, the booklets): swept once the music is gone
+LEFTOVER_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf"}
 
 # QobuzDLX goes through its queue one item at a time, so the files of an album are the audio files
 # written between its start and its end. The margins absorb the rounding of the timestamps.
@@ -344,13 +346,64 @@ class QobuzdlxPlugin:
         return True
 
     async def discard_client_artifacts(self, handle: TaskHandle) -> bool:
-        """Forgets the album in the queue of QobuzDLX once DroppedNeedle is done with it."""
+        """Once DroppedNeedle is done with an album: sweeps what QobuzDLX left of it and forgets it.
+
+        DroppedNeedle takes the music and fetches its own cover, which leaves QobuzDLX's `cover.jpg`
+        (and booklets) alone in a folder.
+        """
         try:
             item = await self._item(handle)
             if item is None or item.get("status") in ("pending", "running"):
                 return False
+            if item.get("status") == "completed":
+                await self._sweep(item)
             await self._call("DELETE", f"/downloads/{item['id']}")
         except QobuzdlxError as exc:
             self.ctx.logger.warning("discard failed: %s", exc)
             return False
         return True
+
+    async def _sweep(self, item: dict) -> None:
+        directory = self._downloads_dir()
+        started = item.get("started_at")
+        if directory is None or started is None:
+            return
+        since = started - BEFORE_START_SECONDS
+        until = (item.get("finished_at") or time.time()) + AFTER_END_SECONDS
+        try:
+            await asyncio.to_thread(self._sweep_leftovers, directory, since, until)
+        except OSError as exc:
+            self.ctx.logger.warning("could not sweep %s: %s", item.get("label"), exc)
+
+    @staticmethod
+    def _sweep_leftovers(directory: Path, since: float, until: float) -> None:
+        """Deletes the covers and booklets written in the window from the folders that no longer
+        hold any music, then the folders that are empty. Never the downloads folder itself."""
+        root = directory.resolve()
+        for folder, _, names in os.walk(root):
+            leftovers = []
+            for name in names:
+                path = Path(folder, name)
+                if path.suffix.lower() in LEFTOVER_EXTENSIONS and not path.is_symlink():
+                    try:
+                        if since <= path.stat().st_mtime <= until:
+                            leftovers.append(path)
+                    except OSError:
+                        continue
+            if not leftovers or QobuzdlxPlugin._holds_music(Path(folder)):
+                continue
+            for path in leftovers:
+                path.unlink(missing_ok=True)
+            current = Path(folder)
+            while current != root and root in current.parents:
+                try:
+                    current.rmdir()
+                except OSError:
+                    break  # not empty: something else is in it
+                current = current.parent
+
+    @staticmethod
+    def _holds_music(folder: Path) -> bool:
+        return any(
+            Path(name).suffix.lower() in AUDIO_EXTENSIONS for _, _, names in os.walk(folder) for name in names
+        )
