@@ -90,10 +90,9 @@ struct Inner {
     events: broadcast::Sender<SessionEvent>,
 }
 
-/// Room for a response head, since the default of 100 headers / ~400 KiB makes the CDN's reply to
-/// some track files fail with "message head is too large".
+/// The CDN answers some track files with 103 headers, past the default of 100, which fails the
+/// request with "message head is too large".
 const MAX_RESPONSE_HEADERS: usize = 1024;
-const MAX_RESPONSE_HEAD_BYTES: usize = 4 * 1024 * 1024;
 
 impl Client {
     /// Builds a client for the given endpoints.
@@ -122,7 +121,6 @@ impl Client {
             .http1_options(
                 wreq::http1::Http1Options::builder()
                     .max_headers(MAX_RESPONSE_HEADERS)
-                    .max_buf_size(MAX_RESPONSE_HEAD_BYTES)
                     .build(),
             )
             .connect_timeout(Duration::from_secs(15));
