@@ -4,13 +4,16 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::item::QueueItem;
-use super::queue::Queue;
+use super::queue::{Queue, Recorded};
 use crate::storage::{Access, JsonFile};
 
 /// The queue on disk, so that what was waiting survives a restart.
 #[derive(Debug, Clone)]
 pub struct QueueStore {
     file: JsonFile,
+    /// What the finished albums cost: it outlives the albums, which the queue forgets or the user
+    /// clears, so that the estimate of the time left keeps what it learned.
+    history: JsonFile,
     /// What is kept besides the items: for now, whether the user paused the queue.
     state: JsonFile,
 }
@@ -27,6 +30,7 @@ impl QueueStore {
     pub fn new(config_dir: &Path) -> Self {
         Self {
             file: JsonFile::new(config_dir.join("queue.json"), Access::Normal),
+            history: JsonFile::new(config_dir.join("queue-history.json"), Access::Normal),
             state: JsonFile::new(config_dir.join("queue-state.json"), Access::Normal),
         }
     }
@@ -47,12 +51,14 @@ impl QueueStore {
     pub fn load(&self) -> Queue {
         let mut queue = Queue::new(self.file.load::<Vec<QueueItem>>().unwrap_or_default());
         queue.interrupt_running();
+        queue.restore_history(self.history.load::<Vec<Recorded>>().unwrap_or_default());
         queue
     }
 
     /// Writes the queue. Blocking, and long for a long queue: run it where blocking is acceptable.
     pub fn save(&self, queue: &Queue) -> io::Result<()> {
-        self.file.save_compact(&queue.items())
+        self.file.save_compact(&queue.items())?;
+        self.history.save_compact(&queue.history())
     }
 }
 
@@ -154,6 +160,41 @@ mod tests {
         store.save(&queue_of(MAX_FINISHED + 50)).unwrap();
 
         assert_eq!(store.load().items().len(), MAX_FINISHED + 50);
+    }
+
+    #[test]
+    fn what_the_cleared_albums_cost_survives_a_restart() {
+        let directory = TempDir::new().unwrap();
+        let store = QueueStore::new(directory.path());
+        let mut queue = queue_of(4);
+        let ids: Vec<String> = queue.items().iter().map(|item| item.id.clone()).collect();
+        for id in &ids {
+            queue.get_mut(id).unwrap().downloaded = 10;
+            queue.finish(id, ItemStatus::Completed, None);
+        }
+        queue.clear_finished();
+
+        store.save(&queue).unwrap();
+        let restored = store.load();
+
+        assert!(restored.items().is_empty());
+        assert_eq!(restored.history().len(), 4);
+    }
+
+    #[test]
+    fn a_queue_saved_before_the_history_existed_learns_it_from_its_items() {
+        let directory = TempDir::new().unwrap();
+        let store = QueueStore::new(directory.path());
+        let mut queue = queue_of(3);
+        let ids: Vec<String> = queue.items().iter().map(|item| item.id.clone()).collect();
+        for id in &ids {
+            queue.get_mut(id).unwrap().downloaded = 10;
+            queue.finish(id, ItemStatus::Completed, None);
+        }
+        store.save(&queue).unwrap();
+        fs::remove_file(directory.path().join("queue-history.json")).unwrap();
+
+        assert_eq!(store.load().history().len(), 3);
     }
 
     #[test]

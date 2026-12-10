@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::item::{Display, ItemKind, ItemStatus, QueueItem, now};
 use super::url::QobuzUrl;
@@ -69,7 +69,7 @@ pub struct Counts {
 }
 
 /// What a finished album cost, for guessing what the next ones will.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sample {
     pub downloaded: u32,
     pub skipped: u32,
@@ -89,6 +89,15 @@ pub struct Work {
 
 /// The finished albums looked at to guess the cost of the next ones.
 const HISTORY: usize = 200;
+
+/// What a finished album cost, under the id of its item: when the item is done again, the new figures
+/// replace the old ones instead of being counted next to them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Recorded {
+    id: String,
+    #[serde(flatten)]
+    sample: Sample,
+}
 
 /// A part of the queue, with what the rest of it comes to.
 #[derive(Debug, Clone, Default)]
@@ -116,14 +125,67 @@ pub enum UrlState {
 #[derive(Debug, Clone, Default)]
 pub struct Queue {
     items: Vec<QueueItem>,
+    /// What the latest finished albums cost, oldest first. Kept apart from the items: clearing the
+    /// finished ones, or the bound on them, must not make the estimate forget what it learned.
+    history: Vec<Recorded>,
 }
 
 impl Queue {
     #[must_use]
     pub fn new(items: Vec<QueueItem>) -> Self {
-        let mut queue = Self { items };
+        let mut queue = Self {
+            items,
+            history: Vec::new(),
+        };
+        for index in 0..queue.items.len() {
+            queue.record(index);
+        }
         queue.forget_old_finished();
         queue
+    }
+
+    /// The cost of the latest finished albums, as it is saved.
+    #[must_use]
+    pub fn history(&self) -> &[Recorded] {
+        &self.history
+    }
+
+    /// Takes back a saved history: it holds what the items that were cleared since had cost, and the
+    /// ones the queue still holds are the newer.
+    pub fn restore_history(&mut self, saved: Vec<Recorded>) {
+        let current = std::mem::replace(&mut self.history, saved);
+        for recorded in current {
+            self.remember(recorded);
+        }
+    }
+
+    fn remember(&mut self, recorded: Recorded) {
+        self.history.retain(|known| known.id != recorded.id);
+        self.history.push(recorded);
+        let excess = self.history.len().saturating_sub(HISTORY);
+        self.history.drain(..excess);
+    }
+
+    /// Notes what the item at `index` cost, if it is an album that ended well and did something.
+    fn record(&mut self, index: usize) {
+        let item = &self.items[index];
+        if item.kind != ItemKind::Album
+            || item.status != ItemStatus::Completed
+            || item.downloaded + item.skipped == 0
+        {
+            return;
+        }
+        let sample = Sample {
+            downloaded: item.downloaded,
+            skipped: item.skipped,
+            seconds: item
+                .started_at
+                .zip(item.finished_at)
+                .map(|(start, end)| end.saturating_sub(start)),
+            bytes: item.bytes,
+        };
+        let id = item.id.clone();
+        self.remember(Recorded { id, sample });
     }
 
     /// Drops the oldest items that ended well beyond `MAX_FINISHED`.
@@ -307,6 +369,9 @@ impl Queue {
                 item.finished_at = Some(now());
             }
         }
+        if let Some(index) = self.items.iter().position(|item| item.id == id) {
+            self.record(index);
+        }
         self.forget_old_finished();
     }
 
@@ -472,28 +537,11 @@ impl Queue {
             .cloned()
             .collect();
 
-        let mut history: Vec<Sample> = self
-            .items
+        let history = self
+            .history
             .iter()
-            .rev()
-            .filter(|item| {
-                item.kind == ItemKind::Album
-                    && item.status == ItemStatus::Completed
-                    && item.downloaded + item.skipped > 0
-            })
-            .take(HISTORY)
-            .map(|item| Sample {
-                downloaded: item.downloaded,
-                skipped: item.skipped,
-                seconds: item
-                    .started_at
-                    .zip(item.finished_at)
-                    .map(|(start, end)| end.saturating_sub(start)),
-                bytes: item.bytes,
-            })
+            .map(|recorded| recorded.sample)
             .collect();
-        // Oldest first, as the queue is
-        history.reverse();
 
         View {
             items,
@@ -1404,53 +1452,100 @@ mod tests {
         );
     }
 
+    /// Finishes the album `url` having written `downloaded` tracks.
+    fn complete_album(queue: &mut Queue, url: &str, downloaded: u32) -> String {
+        queue.enqueue(url, ItemKind::Album, "x", Display::default());
+        let id = queue
+            .items()
+            .iter()
+            .find(|item| item.url == url)
+            .unwrap()
+            .id
+            .clone();
+        let item = queue.get_mut(&id).unwrap();
+        item.downloaded = downloaded;
+        item.started_at = Some(1000);
+        item.bytes = 5;
+        queue.finish(&id, ItemStatus::Completed, None);
+        id
+    }
+
     #[test]
     fn the_history_is_the_latest_finished_albums_with_what_they_cost() {
         let mut queue = long_queue(2);
-        for (number, item) in queue.items.iter_mut().take(10).enumerate() {
-            item.downloaded = 10 + u32::try_from(number).unwrap();
-            item.started_at = Some(1000);
-            item.finished_at = Some(1020);
-            item.bytes = 5;
+        for number in 0..8 {
+            complete_album(
+                &mut queue,
+                &format!("https://x/album/{number}"),
+                12 + number,
+            );
         }
         // One that is not an album, one that wrote nothing and saw nothing
+        let playlist = queue.items[0].id.clone();
         queue.items[0].kind = ItemKind::Playlist;
-        queue.items[1].downloaded = 0;
+        queue.finish(&playlist, ItemStatus::Completed, None);
+        complete_album(&mut queue, "https://x/album/empty", 0);
 
         let history = queue.view(Window::default()).history;
 
         assert_eq!(history.len(), 8);
-        assert_eq!(
-            history[0],
-            Sample {
-                downloaded: 12,
-                skipped: 0,
-                seconds: Some(20),
-                bytes: 5
-            }
-        );
+        assert_eq!(history[0].downloaded, 12);
+        assert_eq!(history[0].bytes, 5);
+        assert!(history[0].seconds.is_some());
         assert_eq!(history.last().unwrap().downloaded, 19, "oldest first");
     }
 
     #[test]
     fn the_history_is_bounded() {
-        let mut queue = long_queue(0);
-        queue.items.iter_mut().for_each(|item| item.downloaded = 3);
+        let mut queue = Queue::default();
         for number in 0..(HISTORY + 20) {
-            let url = format!("https://play.qobuz.com/album/extra{number}");
-            queue.enqueue(&url, ItemKind::Album, "x", Display::default());
-            let id = queue
-                .items()
-                .iter()
-                .find(|item| item.url == url)
-                .unwrap()
-                .id
-                .clone();
-            queue.get_mut(&id).unwrap().downloaded = 3;
-            queue.finish(&id, ItemStatus::Completed, None);
+            complete_album(&mut queue, &format!("https://x/album/{number}"), 3);
         }
 
         assert_eq!(queue.view(Window::default()).history.len(), HISTORY);
+    }
+
+    #[test]
+    fn clearing_the_finished_items_keeps_what_they_cost() {
+        let mut queue = Queue::default();
+        for number in 0..5 {
+            complete_album(&mut queue, &format!("https://x/album/{number}"), 10);
+        }
+
+        assert!(queue.clear_finished());
+
+        assert!(queue.items().is_empty());
+        assert_eq!(queue.view(Window::default()).history.len(), 5);
+    }
+
+    #[test]
+    fn an_item_done_again_replaces_its_figures_instead_of_adding_others() {
+        let mut queue = Queue::default();
+        let id = complete_album(&mut queue, "https://x/album/1", 10);
+        complete_album(&mut queue, "https://x/album/2", 10);
+
+        assert!(queue.retry(&id));
+        queue.get_mut(&id).unwrap().downloaded = 14;
+        queue.finish(&id, ItemStatus::Completed, None);
+
+        let history = queue.view(Window::default()).history;
+        assert_eq!(history.len(), 2);
+        assert_eq!(history.last().unwrap().downloaded, 14, "the newest is last");
+    }
+
+    #[test]
+    fn a_history_read_back_comes_before_what_the_queue_still_holds() {
+        let mut old = Queue::default();
+        complete_album(&mut old, "https://x/album/old", 7);
+        let mut queue = Queue::default();
+        complete_album(&mut queue, "https://x/album/new", 9);
+
+        queue.restore_history(old.history().to_vec());
+
+        let history = queue.view(Window::default()).history;
+        assert_eq!(history.len(), 2);
+        assert_eq!(history[0].downloaded, 7);
+        assert_eq!(history[1].downloaded, 9);
     }
 
     #[test]
