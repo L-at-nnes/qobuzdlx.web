@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { estimate } from '#lib/eta.ts';
+	import { estimate, finishesAt } from '#lib/eta.ts';
 	import { locale, t } from '#lib/i18n/index.svelte.ts';
 	import { app } from '#lib/state/app.svelte.ts';
 	import { downloads } from '#lib/state/downloads.svelte.ts';
@@ -40,16 +40,7 @@
 		return `${days} ${t('eta.unit.d')} ${hours % 24} ${t('eta.unit.h')}`;
 	}
 
-	const finishes = $derived.by(() => {
-		if (!result) return '';
-		const date = new Date(now + result.seconds * 1000);
-		const farAway = result.seconds > 18 * 3600;
-		return date.toLocaleString(locale.current, {
-			weekday: farAway ? 'short' : undefined,
-			hour: 'numeric',
-			minute: '2-digit'
-		});
-	});
+	const finishes = $derived(result ? finishesAt(now, result.seconds, locale.current) : '');
 </script>
 
 {#if result}

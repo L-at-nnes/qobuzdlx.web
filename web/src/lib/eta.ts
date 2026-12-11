@@ -62,6 +62,31 @@ interface Input {
 	limits: RateLimit;
 }
 
+/** Within this, "done around" gives the time of day; beyond it, a weekday with it; beyond a week, the date. */
+const SAME_DAY = 18 * 3600;
+const WITHIN_WEEK = 7 * 86_400;
+
+/**
+ * When the queue will be done, said so that it still means something at that distance: a time of day
+ * is no use for a date months away, and a date no use for one this evening.
+ */
+export function finishesAt(now: number, seconds: number, locale: string): string {
+	const date = new Date(now + seconds * 1000);
+	if (seconds > WITHIN_WEEK) {
+		const otherYear = date.getFullYear() !== new Date(now).getFullYear();
+		return date.toLocaleDateString(locale, {
+			day: 'numeric',
+			month: 'long',
+			year: otherYear ? 'numeric' : undefined
+		});
+	}
+	return date.toLocaleString(locale, {
+		weekday: seconds > SAME_DAY ? 'short' : undefined,
+		hour: 'numeric',
+		minute: '2-digit'
+	});
+}
+
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const mean = (values: number[]) => (values.length ? sum(values) / values.length : 0);
 

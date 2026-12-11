@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimate } from './eta';
+import { estimate, finishesAt } from './eta';
 import type { Progress, QueueItem, RateLimit, Sample, Work } from './types';
 
 const NO_WAITS: RateLimit = {
@@ -235,5 +235,34 @@ describe('a queue of a hundred thousand albums', () => {
 		// 59 tracks an album at two seconds, a wait or a break after each, on average
 		expect(result.seconds).toBeGreaterThan(100_000 * 59 * 2);
 		expect(result.high - result.low).toBeLessThan(result.seconds * 0.02);
+	});
+});
+
+describe('finishesAt', () => {
+	// Wednesday 2027-03-10, 08:00 local time
+	const now = new Date(2027, 2, 10, 8, 0).getTime();
+	const hours = (count: number) => count * 3600;
+
+	it('gives only the time of day for what ends today or tonight', () => {
+		const said = finishesAt(now, hours(3), 'en');
+		expect(said).toMatch(/11:00/);
+		expect(said).not.toMatch(/Wed|Thu/);
+	});
+
+	it('adds the weekday up to a week away', () => {
+		const said = finishesAt(now, hours(50), 'en');
+		expect(said).toMatch(/Fri/);
+		expect(said).toMatch(/10:00/);
+	});
+
+	it('gives the date, without the time, beyond a week', () => {
+		const said = finishesAt(now, hours(24 * 20), 'en');
+		expect(said).toBe('March 30');
+	});
+
+	it('adds the year when the date falls in another one', () => {
+		const autumn = new Date(2027, 10, 10, 8, 0).getTime();
+		expect(finishesAt(autumn, hours(24 * 60), 'fr')).toBe('9 janvier 2028');
+		expect(finishesAt(autumn, hours(24 * 10), 'fr')).toBe('20 novembre');
 	});
 });
