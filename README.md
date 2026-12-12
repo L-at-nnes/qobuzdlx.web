@@ -362,10 +362,10 @@ Tick **Renew the session by itself** when you sign in with your e-mail and passw
 
 ## Statistics
 
-The **Statistics** tab reads what the downloads did, hour by hour, kept for 35 days and added up beyond that. The period (24 hours, 7 days, 30 days, all time) changes the chart, the figures and the list of what held the queue back; the limits at the top are always the last 24 hours, as the queue counts them.
+The **Statistics** tab reads what the downloads did, hour by hour, kept for 35 days and added up beyond that. The period changes the chart, the figures and the list of what held the queue back. It is a calendar day (**Today**, **Yesterday**, **2 days ago**, **3 days ago**), the last **7**, **15** or **30** days (today included), or all time. Today is shown as it stands, even though it is not over. Days begin at midnight of the clock of the browser you look at the page with, as the server has no time zone of its own; the limits at the top are always the last 24 hours, as the queue counts them.
 
 - **Against the limits**: the volume of the last 24 hours against the daily limit and when the oldest part leaves the window, the tracks started this hour against the hourly limit, and the tracks of the last 24 hours against the 80 of the ultra-patient mode.
-- **A chart** of the volume, hour by hour for a day, day by day for the rest. A day is the 24 hours that end at the next bar, the window the daily limit counts, and the limit is drawn across.
+- **A chart** of the volume, hour by hour (midnight to midnight, the hours to come empty and the one going on darker) for a single day, day by day for the last 7, 15, 30 days and all time, today being the last bar. The daily limit, which counts the last 24 hours rather than a calendar day, is drawn across the days.
 - **In figures**: volume, tracks, albums, the average album and track, the speed (over the time something was being received, not over idle time), the fastest, the time spent receiving, what was left alone and what failed.
 - **What held the queue back**: for each reason (daily limit, hourly limit, ultra-patient mode, Qobuz asking to slow down, each long break, quiet hours, the pause between albums, Qobuz unreachable), how many times and for how long in all. The limits of the account come first, so that it reads which one you reach first.
 - **Quality served**, over everything counted.
@@ -373,11 +373,11 @@ The **Statistics** tab reads what the downloads did, hour by hour, kept for 35 d
 The history is in `stats.json` of the configuration folder. It starts with the first download made by a version that has it.
 
 <p align="center">
-  <img src="docs/screenshots/stats-dark.png" alt="The Statistics tab: the limits of the last 24 hours, the volume hour by hour, the figures, what held the queue back and the quality served" width="880">
+  <img src="docs/screenshots/stats-dark.png" alt="The Statistics tab on Today: the limits of the last 24 hours, the volume hour by hour, the figures, what held the queue back and the quality served" width="880">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/stats-month-light.png" alt="The same tab over 30 days: one bar a day with the daily limit drawn across" width="430">
+  <img src="docs/screenshots/stats-month-light.png" alt="The same tab over 30 days: one bar a day, today included, with the daily limit drawn across" width="430">
   <img src="docs/screenshots/stats-phone.png" alt="The Statistics tab on a phone" width="240">
 </p>
 

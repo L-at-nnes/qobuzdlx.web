@@ -383,12 +383,12 @@ async (page) => {
 	// A month of downloads for the statistics page: heavier in the evening, a few days that reached the
 	// daily limit, and the reasons the queue held back. Drawn from a fixed sequence so that the pictures
 	// are the same each time.
-	const statsReport = () => {
+	const statsReport = (offsetMinutes) => {
 		let seed = 11;
 		const random = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 		const top = now() - (now() % 3600);
 		const hours = [];
-		for (let back = 29 * 24; back >= 0; back--) {
+		for (let back = 31 * 24; back >= 0; back--) {
 			const at = top - back * 3600;
 			const hourOfDay = Math.floor(at / 3600) % 24;
 			const weight = hourOfDay >= 9 && hourOfDay < 18 ? 0.2 : 1;
@@ -398,8 +398,7 @@ async (page) => {
 			hours.push({ at, tracks, bytes: Math.round(bytes), albums: Math.max(1, Math.round(tracks / 11)), seconds: bytes / (1.8e6 + random() * 1.1e6) });
 		}
 		const sum = (list, key) => list.reduce((total, hour) => total + hour[key], 0);
-		const summary = (since) => {
-			const list = hours.filter((hour) => hour.at + 3600 > since);
+		const summary = (list) => {
 			const active = sum(list, 'seconds');
 			const holds = {
 				between_albums: { count: sum(list, 'albums'), seconds: Math.round(sum(list, 'albums') * 45) },
@@ -415,21 +414,29 @@ async (page) => {
 				holds: Object.fromEntries(Object.entries(holds).filter(([, hold]) => hold.count > 0))
 			};
 		};
-		const hourly = Array.from({ length: 24 }, (_, index) => {
-			const at = top - (23 - index) * 3600;
-			const hour = hours.find((entry) => entry.at === at);
-			return { at, bytes: hour?.bytes ?? 0, tracks: hour?.tracks ?? 0, albums: hour?.albums ?? 0 };
-		});
+		// Calendar days of the page's clock, the way the server counts them
+		const offset = offsetMinutes * 60;
+		const dayOf = (at) => Math.floor((at + offset) / 86400);
+		const today = dayOf(now());
+		const within = (back) => hours.filter((hour) => today - dayOf(hour.at) < back && today - dayOf(hour.at) >= 0);
+		const onDay = (back) => hours.filter((hour) => today - dayOf(hour.at) === back);
+		const dayStart = (back) => (today - back) * 86400 - offset;
+		const hoursOf = (back) =>
+			Array.from({ length: 24 }, (_, index) => {
+				const at = dayStart(back) + index * 3600;
+				const hour = hours.find((entry) => entry.at >= at && entry.at < at + 3600);
+				return { at, bytes: hour?.bytes ?? 0, tracks: hour?.tracks ?? 0, albums: hour?.albums ?? 0 };
+			});
 		const daily = Array.from({ length: 30 }, (_, index) => {
-			const back = 29 - index;
-			const list = hours.filter((hour) => Math.floor((now() - hour.at) / 86400) === back);
-			return { at: now() - (back + 1) * 86400, bytes: sum(list, 'bytes'), tracks: sum(list, 'tracks'), albums: sum(list, 'albums') };
+			const list = onDay(29 - index);
+			return { at: dayStart(29 - index), bytes: sum(list, 'bytes'), tracks: sum(list, 'tracks'), albums: sum(list, 'albums') };
 		});
-		const all = summary(0);
+		const all = summary(hours);
 		return {
 			since: hours[0].at,
-			day: summary(now() - 86400), week: summary(now() - 7 * 86400), month: summary(now() - 30 * 86400), all,
-			hourly, daily,
+			today: summary(onDay(0)), yesterday: summary(onDay(1)), two_days_ago: summary(onDay(2)), three_days_ago: summary(onDay(3)),
+			last_7_days: summary(within(7)), last_15_days: summary(within(15)), last_30_days: summary(within(30)), all,
+			hours: [0, 1, 2, 3].map(hoursOf), daily,
 			qualities: {
 				'FLAC 24-bit/96 kHz': { tracks: Math.round(all.tracks * 0.46), bytes: Math.round(all.bytes * 0.62) },
 				'FLAC 16-bit/44.1 kHz': { tracks: Math.round(all.tracks * 0.34), bytes: Math.round(all.bytes * 0.2) },
@@ -463,7 +470,7 @@ async (page) => {
 		if (path === '/api/downloads' && method === 'GET') {
 			return json(route, { ...view(scene, url), progress: progress(scene) });
 		}
-		if (path === '/api/stats' && method === 'GET') return json(route, statsReport());
+		if (path === '/api/stats' && method === 'GET') return json(route, statsReport(Number(url.searchParams.get('utc_offset') ?? 0)));
 		if (path === '/api/downloads/usage' && method === 'GET') {
 			return json(route, {
 				used_bytes: 18_360_000_000,
