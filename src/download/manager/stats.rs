@@ -16,10 +16,16 @@ use crate::storage::{Access, JsonFile};
 
 const HOUR: u64 = 3_600;
 const DAY: u64 = 24 * HOUR;
+const HOUR_SECONDS: i64 = 3_600;
+const DAY_SECONDS: i64 = 24 * HOUR_SECONDS;
 /// How many days of hours are kept.
 const KEPT_DAYS: u64 = 35;
-/// The days a chart of days shows.
+/// The days a chart of days shows, today included.
 const CHART_DAYS: usize = 30;
+/// The days that have a chart of their hours: today, yesterday and the two days before.
+const HOURLY_DAYS: usize = 4;
+/// The furthest a clock can be from UTC, in minutes.
+const MAX_OFFSET_MINUTES: i32 = 14 * 60;
 /// Two updates of a transfer further apart than this are not one continuous transfer: nothing was
 /// being received in between.
 const CONTINUOUS_MS: u128 = 2_000;
@@ -276,15 +282,20 @@ impl Stats {
         self.dirty = true;
     }
 
-    /// What it all comes to over the last `seconds`, the time held back right now included.
-    fn over(&self, now: u64, seconds: u64) -> Counters {
+    /// What it all comes to over the days `back` counted from today (`0` is today), the time held
+    /// back right now included when today is one of them.
+    fn over(&self, now: u64, clock: Clock, back: std::ops::RangeInclusive<i64>) -> Counters {
         let mut sum = Counters::default();
-        // An hour counts if it ends after the period starts
-        let from = now.saturating_sub(seconds);
-        for hour in self.hours.iter().filter(|hour| hour.at + HOUR > from) {
+        for hour in self
+            .hours
+            .iter()
+            .filter(|hour| back.contains(&clock.days_back(now, hour.at)))
+        {
             sum.merge(&hour.counters);
         }
-        self.add_open_hold(now, &mut sum);
+        if back.contains(&0) {
+            self.add_open_hold(now, &mut sum);
+        }
         sum
     }
 
@@ -297,33 +308,37 @@ impl Stats {
         }
     }
 
-    /// The figures, as a page shows them.
-    pub(super) fn view(&self, now: u64) -> StatsView {
+    /// The figures, as a page shows them. Days are the calendar days of someone `utc_offset_minutes`
+    /// ahead of UTC (a negative number: behind it), and today is the one that is going on.
+    pub(super) fn view(&self, now: u64, utc_offset_minutes: i32) -> StatsView {
+        let clock = Clock::new(utc_offset_minutes);
         let mut all = self.totals.counters.clone();
         self.add_open_hold(now, &mut all);
 
-        let top = now - now % HOUR;
-        let hourly = (0..24)
-            .rev()
+        // The hours of the latest days, from midnight on, and one bar a day for the chart of days
+        let mut hours: Vec<Vec<Bar>> = (0..HOURLY_DAYS)
             .map(|back| {
-                let at = top - back * HOUR;
-                let counters = self
-                    .hours
-                    .iter()
-                    .find(|hour| hour.at == at)
-                    .map(|hour| &hour.counters);
-                Bar::new(at, counters.into_iter())
+                let start = clock.day_start(now, back);
+                (0..24)
+                    .map(|hour| Bar::new(start + hour * HOUR, std::iter::empty()))
+                    .collect()
             })
             .collect();
-
-        // Days that end now: the same 24 hours the daily limit looks at, not calendar days. An hour
-        // goes to the day its start is in, so that each is counted once
-        let mut daily: Vec<Bar> = (0..CHART_DAYS as u64)
+        let mut daily: Vec<Bar> = (0..CHART_DAYS)
             .rev()
-            .map(|back| Bar::new(now.saturating_sub((back + 1) * DAY), std::iter::empty()))
+            .map(|back| Bar::new(clock.day_start(now, back), std::iter::empty()))
             .collect();
         for hour in &self.hours {
-            let back = usize::try_from(now.saturating_sub(hour.at) / DAY).unwrap_or(usize::MAX);
+            let back = clock.days_back(now, hour.at);
+            let Ok(back) = usize::try_from(back) else {
+                continue;
+            };
+            if let Some(bar) = hours
+                .get_mut(back)
+                .and_then(|day| day.get_mut(clock.hour_of_day(hour.at)))
+            {
+                bar.add(&hour.counters);
+            }
             if let Some(bar) = CHART_DAYS
                 .checked_sub(back + 1)
                 .and_then(|index| daily.get_mut(index))
@@ -332,16 +347,62 @@ impl Stats {
             }
         }
 
+        let summary = |back| Summary::of(&self.over(now, clock, back));
         StatsView {
             since: self.totals.since,
-            day: Summary::of(&self.over(now, DAY)),
-            week: Summary::of(&self.over(now, 7 * DAY)),
-            month: Summary::of(&self.over(now, 30 * DAY)),
+            today: summary(0..=0),
+            yesterday: summary(1..=1),
+            two_days_ago: summary(2..=2),
+            three_days_ago: summary(3..=3),
+            last_7_days: summary(0..=6),
+            last_15_days: summary(0..=14),
+            last_30_days: summary(0..=29),
             all: Summary::of(&all),
-            hourly,
+            hours,
             daily,
             qualities: self.totals.qualities.clone(),
         }
+    }
+}
+
+/// Where the days begin: the calendar of someone whose clock is `offset` seconds ahead of UTC.
+/// An hour of the history belongs to the day its start is in.
+#[derive(Debug, Clone, Copy)]
+struct Clock {
+    offset: i64,
+}
+
+impl Clock {
+    fn new(utc_offset_minutes: i32) -> Self {
+        let minutes = utc_offset_minutes.clamp(-MAX_OFFSET_MINUTES, MAX_OFFSET_MINUTES);
+        Self {
+            offset: i64::from(minutes) * 60,
+        }
+    }
+
+    /// The local time of `at`, in seconds from the local epoch.
+    fn local(self, at: u64) -> i64 {
+        i64::try_from(at)
+            .unwrap_or(i64::MAX)
+            .saturating_add(self.offset)
+    }
+
+    /// How many days before today `at` falls: `0` is today, `1` yesterday, and a time to come is
+    /// negative.
+    fn days_back(self, now: u64, at: u64) -> i64 {
+        self.local(now).div_euclid(DAY_SECONDS) - self.local(at).div_euclid(DAY_SECONDS)
+    }
+
+    /// Which hour of its local day `at` falls in, from `0` to `23`.
+    fn hour_of_day(self, at: u64) -> usize {
+        usize::try_from(self.local(at).rem_euclid(DAY_SECONDS) / HOUR_SECONDS).unwrap_or(0)
+    }
+
+    /// The Unix second at which the day `back` days before today begins.
+    fn day_start(self, now: u64, back: usize) -> u64 {
+        let back = i64::try_from(back).unwrap_or(0);
+        let start = (self.local(now).div_euclid(DAY_SECONDS) - back) * DAY_SECONDS - self.offset;
+        u64::try_from(start).unwrap_or(0)
     }
 }
 
@@ -416,13 +477,20 @@ impl Bar {
 pub struct StatsView {
     /// When the first thing was counted.
     pub since: Option<u64>,
-    pub day: Summary,
-    pub week: Summary,
-    pub month: Summary,
+    /// Each of the last four calendar days, today's being what has happened so far.
+    pub today: Summary,
+    pub yesterday: Summary,
+    pub two_days_ago: Summary,
+    pub three_days_ago: Summary,
+    /// The last 7, 15 and 30 calendar days, today included.
+    pub last_7_days: Summary,
+    pub last_15_days: Summary,
+    pub last_30_days: Summary,
     pub all: Summary,
-    /// The last 24 hours, one bar an hour, the current hour last.
-    pub hourly: Vec<Bar>,
-    /// The last 30 days of 24 hours, ending now.
+    /// The 24 hours of today, of yesterday, of the day before and of the one before that, in that
+    /// order, from midnight on: the hours that did not come yet are empty.
+    pub hours: Vec<Vec<Bar>>,
+    /// The last 30 calendar days, one bar a day, today last.
     pub daily: Vec<Bar>,
     /// By the quality that was served, over the whole history.
     pub qualities: BTreeMap<String, QualityTotal>,
@@ -436,7 +504,8 @@ mod tests {
     use tempfile::TempDir;
 
     const MB: u64 = 1_000_000;
-    const T0: u64 = 1_000_000 * HOUR; // an exact hour
+    const T0: u64 = 1_000_000 * HOUR; // an exact hour, 16:00 UTC
+    const MIDNIGHT: u64 = T0 - 16 * HOUR; // the day it is in begins
 
     fn stats() -> (Stats, TempDir) {
         let directory = TempDir::new().unwrap();
@@ -459,51 +528,112 @@ mod tests {
         stats.track_saved(T0 + 20, 20 * MB, "a", "FLAC 24-bit/96 kHz");
         stats.track_saved(T0 + HOUR + 5, 10 * MB, "b", "FLAC 16-bit/44.1 kHz");
 
-        let view = stats.view(T0 + HOUR + 60);
-        assert_eq!(view.day.bytes, 60 * MB);
-        assert_eq!(view.day.tracks, 3);
-        assert_eq!(view.day.albums, 2, "two tracks of one album are one album");
-        assert_eq!(view.all.tracks, 3);
-        let hourly = &view.hourly;
-        assert_eq!(hourly.len(), 24);
-        assert_eq!(hourly[23].bytes, 10 * MB, "the current hour is last");
-        assert_eq!(hourly[22].bytes, 50 * MB);
-        assert_eq!(hourly[0].bytes, 0);
-    }
-
-    #[test]
-    fn the_period_looks_back_by_the_hour() {
-        let (mut stats, _directory) = stats();
-        stats.track_saved(T0, 5 * MB, "a", "");
-        stats.track_saved(T0 + DAY, 7 * MB, "b", "");
-        stats.track_saved(T0 + 9 * DAY, 11 * MB, "c", "");
-        let now = T0 + 9 * DAY + 100;
-
-        let view = stats.view(now);
-
-        assert_eq!(view.day.bytes, 11 * MB);
+        let view = stats.view(T0 + HOUR + 60, 0);
+        assert_eq!(view.today.bytes, 60 * MB);
+        assert_eq!(view.today.tracks, 3);
         assert_eq!(
-            view.week.bytes,
-            11 * MB,
-            "7 days back from day 9 leaves day 1 out"
+            view.today.albums, 2,
+            "two tracks of one album are one album"
         );
-        assert_eq!(view.month.bytes, 23 * MB);
-        assert_eq!(view.all.bytes, 23 * MB);
+        assert_eq!(view.all.tracks, 3);
+        let hours = &view.hours[0];
+        assert_eq!(hours.len(), 24);
+        assert_eq!(hours[17].bytes, 10 * MB, "the current hour");
+        assert_eq!(hours[16].bytes, 50 * MB);
+        assert_eq!(hours[0].bytes, 0);
+        assert_eq!(hours[0].at, MIDNIGHT, "the day begins at midnight");
+        assert_eq!(hours[23].bytes, 0, "the hours to come are empty");
     }
 
     #[test]
-    fn the_chart_of_days_ends_now_and_counts_each_hour_once() {
+    fn the_periods_are_calendar_days_and_today_is_the_one_going_on() {
+        let (mut stats, _directory) = stats();
+        let day = |number: u64| MIDNIGHT + number * DAY + 10 * HOUR;
+        stats.track_saved(day(10), 4 * MB, "a", ""); // 30 days back
+        stats.track_saved(day(11), 2 * MB, "b", ""); // 29
+        stats.track_saved(day(20), 5 * MB, "c", ""); // 20
+        stats.track_saved(day(30), 7 * MB, "d", ""); // 10
+        stats.track_saved(day(33), MB, "e", ""); // 7
+        stats.track_saved(day(34), 3 * MB, "f", ""); // 6
+        stats.track_saved(day(40), 11 * MB, "g", "");
+        // Early in the morning: yesterday is a full day behind, not the last 24 hours
+        let now = MIDNIGHT + 40 * DAY + 5 * 60;
+        stats.track_saved(now - 60, MB, "h", "");
+
+        let view = stats.view(now, 0);
+
+        assert_eq!(view.today.bytes, 12 * MB, "what is done so far counts");
+        assert_eq!(view.yesterday.bytes, 0);
+        assert_eq!(view.two_days_ago.bytes, 0);
+        assert_eq!(view.three_days_ago.bytes, 0);
+        assert_eq!(
+            view.last_7_days.bytes,
+            15 * MB,
+            "today and the six days before"
+        );
+        assert_eq!(view.last_15_days.bytes, 23 * MB);
+        assert_eq!(view.last_30_days.bytes, 30 * MB);
+        assert_eq!(view.all.bytes, 34 * MB);
+    }
+
+    #[test]
+    fn a_single_day_looks_at_that_day_only() {
+        let (mut stats, _directory) = stats();
+        stats.track_saved(MIDNIGHT + 23 * HOUR, MB, "a", "");
+        stats.track_saved(MIDNIGHT + DAY + 3 * HOUR, 2 * MB, "b", "");
+        stats.track_saved(MIDNIGHT + 2 * DAY + 3 * HOUR, 4 * MB, "c", "");
+        stats.track_saved(MIDNIGHT + 3 * DAY + 3 * HOUR, 8 * MB, "d", "");
+        let now = MIDNIGHT + 3 * DAY + 12 * HOUR;
+
+        let view = stats.view(now, 0);
+
+        assert_eq!(view.today.bytes, 8 * MB);
+        assert_eq!(view.yesterday.bytes, 4 * MB);
+        assert_eq!(view.two_days_ago.bytes, 2 * MB);
+        assert_eq!(view.three_days_ago.bytes, MB);
+        assert_eq!(
+            view.hours[3][23].bytes, MB,
+            "the hours of each day, from midnight"
+        );
+        assert_eq!(view.hours[2][3].bytes, 2 * MB);
+    }
+
+    #[test]
+    fn the_days_follow_the_clock_of_the_one_who_asks() {
+        let (mut stats, _directory) = stats();
+        // 23:30 UTC on day 1: already day 2 two hours ahead of UTC, still day 1 five hours behind
+        stats.track_saved(MIDNIGHT + DAY + 23 * HOUR + 1800, 5 * MB, "a", "");
+        let now = MIDNIGHT + 2 * DAY + 12 * HOUR;
+
+        let ahead = stats.view(now, 120);
+        let behind = stats.view(now, -300);
+
+        assert_eq!(ahead.today.bytes, 5 * MB, "01:30 on day 2 there");
+        assert_eq!(ahead.yesterday.bytes, 0);
+        assert_eq!(behind.today.bytes, 0);
+        assert_eq!(behind.yesterday.bytes, 5 * MB, "18:30 on day 1");
+        assert_eq!(behind.daily[CHART_DAYS - 2].bytes, 5 * MB);
+        assert_eq!(
+            behind.hours[1][18].at,
+            MIDNIGHT + DAY + 5 * HOUR + 18 * HOUR,
+            "the bars start where the local day does"
+        );
+    }
+
+    #[test]
+    fn the_chart_of_days_ends_with_today_and_counts_each_hour_once() {
         let (mut stats, _directory) = stats();
         let now = T0 + 40 * DAY;
         stats.track_saved(now - 10, MB, "a", "");
         stats.track_saved(now - DAY - 10, 2 * MB, "b", "");
         stats.track_saved(now - 3 * DAY - HOUR * 5, 4 * MB, "c", "");
 
-        let view = stats.view(now);
+        let view = stats.view(now, 0);
 
         assert_eq!(view.daily.len(), CHART_DAYS);
         assert_eq!(view.daily[CHART_DAYS - 1].bytes, MB);
         assert_eq!(view.daily[CHART_DAYS - 2].bytes, 2 * MB);
+        assert_eq!(view.daily[CHART_DAYS - 4].bytes, 4 * MB);
         let total: u64 = view.daily.iter().map(|bar| bar.bytes).sum();
         assert_eq!(total, 7 * MB, "nothing is counted twice or dropped");
     }
@@ -514,11 +644,11 @@ mod tests {
         stats.track_saved(T0, 5 * MB, "a", "FLAC");
         stats.track_saved(T0 + (KEPT_DAYS + 2) * DAY, MB, "b", "FLAC");
 
-        let view = stats.view(T0 + (KEPT_DAYS + 2) * DAY + 5);
+        let view = stats.view(T0 + (KEPT_DAYS + 2) * DAY + 5, 0);
 
         assert_eq!(stats.hours.len(), 1, "the old hour is gone");
         assert_eq!(view.all.bytes, 6 * MB);
-        assert_eq!(view.month.bytes, MB);
+        assert_eq!(view.last_30_days.bytes, MB);
         assert_eq!(view.since, Some(T0));
         assert_eq!(view.qualities["FLAC"].tracks, 2);
     }
@@ -536,7 +666,7 @@ mod tests {
         }
         stats.track_saved(T0 + 16, 16 * MB, "a", "");
 
-        let day = stats.view(T0 + 20).day;
+        let day = stats.view(T0 + 20, 0).today;
 
         assert_eq!(day.active_seconds, 6, "{day:?}");
         assert_eq!(day.peak_bps, 4 * MB);
@@ -551,8 +681,8 @@ mod tests {
         stats.transfer(T0, start, 0);
         stats.transfer(T0, start + Duration::from_secs(1), 0);
 
-        assert_eq!(stats.view(T0).day.active_seconds, 0);
-        assert_eq!(stats.view(T0).day.average_bps, 0);
+        assert_eq!(stats.view(T0, 0).today.active_seconds, 0);
+        assert_eq!(stats.view(T0, 0).today.average_bps, 0);
     }
 
     #[test]
@@ -564,7 +694,7 @@ mod tests {
         stats.holding(T0 + 20, Some(&hourly));
         stats.holding(T0 + 30, Some(&hourly));
         assert_eq!(
-            stats.view(T0 + 40).day.holds["hourly_limit"],
+            stats.view(T0 + 40, 0).today.holds["hourly_limit"],
             Hold {
                 count: 1,
                 seconds: 30
@@ -573,7 +703,7 @@ mod tests {
         );
         stats.holding(T0 + 70, None);
 
-        let hold = stats.view(T0 + 500).day.holds["hourly_limit"];
+        let hold = stats.view(T0 + 500, 0).today.holds["hourly_limit"];
         assert_eq!(
             hold,
             Hold {
@@ -594,7 +724,7 @@ mod tests {
         );
         stats.holding(T0 + 305, None);
 
-        let holds = stats.view(T0 + 400).day.holds;
+        let holds = stats.view(T0 + 400, 0).today.holds;
         assert_eq!(
             holds["between_albums"],
             Hold {
@@ -618,7 +748,7 @@ mod tests {
         stats.tracks_not_written(T0, 3, 1);
         stats.tracks_not_written(T0, 0, 0);
 
-        let day = stats.view(T0).day;
+        let day = stats.view(T0, 0).today;
         assert_eq!((day.skipped, day.failed), (3, 1));
     }
 
@@ -634,10 +764,10 @@ mod tests {
 
         let second = Stats::load(directory.path());
 
-        let view = second.view(T0 + 100);
+        let view = second.view(T0 + 100, 0);
         assert_eq!(view.all.bytes, 9 * MB);
         assert_eq!(
-            view.day.holds["daily_limit"],
+            view.today.holds["daily_limit"],
             Hold {
                 count: 1,
                 seconds: 90
@@ -656,11 +786,12 @@ mod tests {
     fn an_empty_history_is_all_zeros() {
         let (stats, _directory) = stats();
 
-        let view = stats.view(T0);
+        let view = stats.view(T0, 0);
 
         assert_eq!(view.all.bytes, 0);
         assert_eq!(view.since, None);
-        assert_eq!(view.hourly.len(), 24);
+        assert_eq!(view.hours.len(), HOURLY_DAYS);
+        assert!(view.hours.iter().all(|day| day.len() == 24));
         assert_eq!(view.daily.len(), CHART_DAYS);
         assert!(view.qualities.is_empty());
     }

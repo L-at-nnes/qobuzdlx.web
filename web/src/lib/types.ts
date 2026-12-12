@@ -51,13 +51,19 @@ export interface StatsBar {
 export interface StatsReport {
 	/** When the first thing was counted, in Unix seconds. */
 	since: number | null;
-	day: StatsSummary;
-	week: StatsSummary;
-	month: StatsSummary;
+	/** Each of the last four calendar days; today's is what has happened so far. */
+	today: StatsSummary;
+	yesterday: StatsSummary;
+	two_days_ago: StatsSummary;
+	three_days_ago: StatsSummary;
+	/** The last 7, 15 and 30 calendar days, today included. */
+	last_7_days: StatsSummary;
+	last_15_days: StatsSummary;
+	last_30_days: StatsSummary;
 	all: StatsSummary;
-	/** The last 24 hours, the current hour last. */
-	hourly: StatsBar[];
-	/** The last 30 periods of 24 hours, ending now. */
+	/** The 24 hours of today, yesterday, the day before and the one before that, from midnight on. */
+	hours: StatsBar[][];
+	/** The last 30 calendar days, today last. */
 	daily: StatsBar[];
 	/** By the quality that was served, over the whole history. */
 	qualities: Record<string, { tracks: number; bytes: number }>;

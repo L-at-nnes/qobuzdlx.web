@@ -217,12 +217,13 @@ impl Manager {
         (budget.used(at), limit, budget.next_reset(at))
     }
 
-    /// What the downloads did over the past weeks, and where the limits stand now.
+    /// What the downloads did over the past weeks, by the calendar days of someone whose clock is
+    /// `utc_offset_minutes` ahead of UTC, and where the limits stand now.
     #[must_use]
-    pub fn stats(&self) -> StatsReport {
+    pub fn stats(&self, utc_offset_minutes: i32) -> StatsReport {
         let at = now();
         let limits = self.inner.settings.rate_limit();
-        let view = locked(&self.inner.stats).view(at);
+        let view = locked(&self.inner.stats).view(at, utc_offset_minutes);
         let (used_bytes, tracks_last_day, next_reset_at) = {
             let budget = locked(&self.inner.budget);
             (

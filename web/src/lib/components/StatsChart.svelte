@@ -24,6 +24,12 @@
 	const top = $derived(Math.max(ceiling, ...bars.map((bar) => bar.bytes)));
 	const empty = $derived(bars.every((bar) => bar.bytes === 0));
 
+	/** The hour or the day that is going on is drawn darker; a day gone by has none. */
+	function going(bar: StatsBar): boolean {
+		const seconds = Date.now() / 1000;
+		return seconds >= bar.at && seconds < bar.at + (grain === 'hour' ? 3600 : 86_400);
+	}
+
 	function when(at: number): string {
 		const date = new Date(at * 1000);
 		return grain === 'hour'
@@ -46,7 +52,7 @@
 		<span class="scale figures" aria-hidden="true">{top > 0 ? formatBytes(top, locale.current) : ''}</span>
 		<ol class="bars" aria-label={label}>
 			{#each bars as bar, index (bar.at)}
-				<li class:last={index === bars.length - 1} title={said(bar)}>
+				<li class:going={going(bar)} title={said(bar)}>
 					<span class="column" style:height="{Math.max(tall[index], bar.bytes > 0 ? 2 : 0)}%"></span>
 					<span class="said">{said(bar)}</span>
 				</li>
@@ -116,7 +122,7 @@
 		transition: height 400ms var(--ease-out);
 	}
 
-	li.last .column {
+	li.going .column {
 		background: var(--accent);
 	}
 

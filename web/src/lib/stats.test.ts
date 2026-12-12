@@ -11,8 +11,11 @@ function report(): StatsReport {
 	};
 	return {
 		since: null,
-		day: empty, week: empty, month: empty, all: empty,
-		hourly: Array.from({ length: 24 }, (_, index) => bar(index, 0)),
+		today: empty, yesterday: empty, two_days_ago: empty, three_days_ago: empty,
+		last_7_days: empty, last_15_days: empty, last_30_days: empty, all: empty,
+		hours: Array.from({ length: 4 }, (_, day) =>
+			Array.from({ length: 24 }, (_, index) => bar(day * 100 + index, 0))
+		),
 		daily: Array.from({ length: 30 }, (_, index) => bar(index, 0)),
 		qualities: {},
 		live: { running: false, bytes_per_second: 0, wait: null },
@@ -24,13 +27,23 @@ function report(): StatsReport {
 }
 
 describe('the chart of a period', () => {
-	it('is by the hour for a day, and by the day for the rest', () => {
+	it('is by the hour for one day, from midnight, whichever of the last four it is', () => {
 		const stats = report();
-		expect(barsFor(stats, 'day')).toEqual({ bars: stats.hourly, grain: 'hour' });
-		expect(barsFor(stats, 'week').bars).toHaveLength(7);
-		expect(barsFor(stats, 'week').bars.at(-1)).toBe(stats.daily.at(-1));
-		expect(barsFor(stats, 'month').bars).toHaveLength(30);
-		expect(barsFor(stats, 'all').grain).toBe('day');
+		expect(barsFor(stats, 'today')).toEqual({ bars: stats.hours[0], grain: 'hour' });
+		expect(barsFor(stats, 'yesterday').bars).toBe(stats.hours[1]);
+		expect(barsFor(stats, 'two_days_ago').bars).toBe(stats.hours[2]);
+		expect(barsFor(stats, 'three_days_ago').bars).toBe(stats.hours[3]);
+	});
+
+	it('is by the day for a stretch of days, today last', () => {
+		const stats = report();
+		for (const [period, days] of [['last_7_days', 7], ['last_15_days', 15], ['last_30_days', 30]] as const) {
+			const { bars, grain } = barsFor(stats, period);
+			expect(bars).toHaveLength(days);
+			expect(bars.at(-1)).toBe(stats.daily.at(-1));
+			expect(grain).toBe('day');
+		}
+		expect(barsFor(stats, 'all').bars).toHaveLength(30);
 	});
 
 	it('draws bars against the largest, or against the limit when it is higher', () => {
@@ -42,7 +55,7 @@ describe('the chart of a period', () => {
 });
 
 describe('what held the queue back', () => {
-	const summary = (holds: StatsSummary['holds']): StatsSummary => ({ ...report().day, holds });
+	const summary = (holds: StatsSummary['holds']): StatsSummary => ({ ...report().today, holds });
 
 	it('lists what held it, the longest first, and leaves out what did not', () => {
 		const list = holdsOf(

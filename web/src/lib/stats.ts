@@ -1,14 +1,40 @@
 import type { StatsBar, StatsReport, StatsSummary } from './types';
 
-export type Period = 'day' | 'week' | 'month' | 'all';
+/** One calendar day, or the last few of them (today included), or everything. */
+export const PERIODS = [
+	'today',
+	'yesterday',
+	'two_days_ago',
+	'three_days_ago',
+	'last_7_days',
+	'last_15_days',
+	'last_30_days',
+	'all'
+] as const;
+
+export type Period = (typeof PERIODS)[number];
 
 /** What a bar of the chart stands for. */
 export type Grain = 'hour' | 'day';
 
-/** The bars of the chart for a period: hours for the last day, days for the rest (30 at most). */
+/** How many days back each single day is, and how many days each stretch of days has. */
+const DAY_BACK: Partial<Record<Period, number>> = {
+	today: 0,
+	yesterday: 1,
+	two_days_ago: 2,
+	three_days_ago: 3
+};
+const DAYS_OF: Partial<Record<Period, number>> = {
+	last_7_days: 7,
+	last_15_days: 15,
+	last_30_days: 30
+};
+
+/** The bars of the chart for a period: the hours of a day, or the days of a stretch of days (30 at most). */
 export function barsFor(report: StatsReport, period: Period): { bars: StatsBar[]; grain: Grain } {
-	if (period === 'day') return { bars: report.hourly, grain: 'hour' };
-	return { bars: period === 'week' ? report.daily.slice(-7) : report.daily, grain: 'day' };
+	const back = DAY_BACK[period];
+	if (back !== undefined) return { bars: report.hours[back], grain: 'hour' };
+	return { bars: report.daily.slice(-(DAYS_OF[period] ?? report.daily.length)), grain: 'day' };
 }
 
 /** The reasons the queue holds back, from the ones that come from the account's limits to the ordinary pauses. */

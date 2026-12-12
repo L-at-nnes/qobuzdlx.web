@@ -780,7 +780,8 @@ async fn the_statistics_start_empty_and_follow_what_is_downloaded() {
     let empty = browser.get("/api/stats").await.json();
     assert_eq!(empty["all"]["tracks"], 0);
     assert_eq!(empty["since"], json!(null));
-    assert_eq!(empty["hourly"].as_array().unwrap().len(), 24);
+    assert_eq!(empty["hours"].as_array().unwrap().len(), 4);
+    assert_eq!(empty["hours"][0].as_array().unwrap().len(), 24);
     assert_eq!(empty["daily"].as_array().unwrap().len(), 30);
     assert_eq!(empty["limits"]["daily_limit_bytes"], 2_000_000_000_u64);
     assert_eq!(empty["live"]["running"], false);
@@ -796,12 +797,28 @@ async fn the_statistics_start_empty_and_follow_what_is_downloaded() {
     let stats = browser.get("/api/stats").await.json();
     let bytes = queue_of(&browser).await[0]["bytes"].as_u64().unwrap();
     assert!(bytes > 0);
-    for period in ["day", "week", "month", "all"] {
+    for period in [
+        "today",
+        "last_7_days",
+        "last_15_days",
+        "last_30_days",
+        "all",
+    ] {
         assert_eq!(stats[period]["tracks"], 2, "{period}");
         assert_eq!(stats[period]["albums"], 1, "{period}");
         assert_eq!(stats[period]["bytes"], bytes, "{period}");
     }
-    assert_eq!(stats["hourly"][23]["tracks"], 2);
+    let hours = stats["hours"][0].as_array().unwrap();
+    assert_eq!(
+        hours
+            .iter()
+            .map(|bar| bar["tracks"].as_u64().unwrap())
+            .sum::<u64>(),
+        2
+    );
+    for period in ["yesterday", "two_days_ago", "three_days_ago"] {
+        assert_eq!(stats[period]["tracks"], 0, "{period}");
+    }
     assert_eq!(stats["daily"][29]["bytes"], bytes);
     assert_eq!(stats["limits"]["used_bytes"], bytes);
     assert_eq!(stats["limits"]["tracks_last_day"], 2);

@@ -123,7 +123,8 @@ export const api = {
 	artistAlbums: (id: number) => get<AlbumItem[]>(`/api/artists/${id}/albums`),
 
 	// ─── Statistics ───
-	stats: () => get<StatsReport>('/api/stats'),
+	// The days begin where the page's clock says: the server has no time zone of its own
+	stats: () => get<StatsReport>(`/api/stats?utc_offset=${-new Date().getTimezoneOffset()}`),
 
 	// ─── Downloads ───
 	downloads: () =>

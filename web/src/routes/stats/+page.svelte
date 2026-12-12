@@ -7,7 +7,7 @@
 	import StatsChart from '#lib/components/StatsChart.svelte';
 	import { formatBytes, formatDuration, formatSpeed } from '#lib/format.ts';
 	import { locale, t, type Key } from '#lib/i18n/index.svelte.ts';
-	import { barsFor, holdsOf, type Period, share } from '#lib/stats.ts';
+	import { barsFor, holdsOf, PERIODS, type Period, share } from '#lib/stats.ts';
 	import type { StatsReport } from '#lib/types.ts';
 
 	/** How often the figures are read again: the speed is live, the rest moves slowly. */
@@ -15,7 +15,7 @@
 
 	let report = $state<StatsReport | null>(null);
 	let failed = $state(false);
-	let period = $state<Period>('day');
+	let period = $state<Period>('today');
 
 	$effect(() => {
 		let stopped = false;
@@ -130,12 +130,7 @@
 		<Segmented
 			bind:value={period}
 			label={t('stats.period.label')}
-			options={[
-				{ value: 'day', label: t('stats.period.day') },
-				{ value: 'week', label: t('stats.period.week') },
-				{ value: 'month', label: t('stats.period.month') },
-				{ value: 'all', label: t('stats.period.all') }
-			]}
+			options={PERIODS.map((value) => ({ value, label: t(`stats.period.${value}` as Key) }))}
 		/>
 	</div>
 

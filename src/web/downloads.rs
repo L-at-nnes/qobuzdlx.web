@@ -89,9 +89,19 @@ async fn daily_usage(State(state): State<AppState>) -> Json<DailyUsage> {
     })
 }
 
+#[derive(Deserialize)]
+struct StatsQuery {
+    /// How far ahead of UTC the page's clock is, in minutes: where its days begin.
+    #[serde(default)]
+    utc_offset: i32,
+}
+
 /// What the downloads did over the past weeks, and where the limits stand.
-async fn stats(State(state): State<AppState>) -> Json<StatsReport> {
-    Json(state.downloads.stats())
+async fn stats(
+    State(state): State<AppState>,
+    Query(query): Query<StatsQuery>,
+) -> Json<StatsReport> {
+    Json(state.downloads.stats(query.utc_offset))
 }
 
 #[derive(Deserialize)]
