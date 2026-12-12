@@ -408,13 +408,15 @@ Choose a starting point in **Settings → Anti rate-limit**, then adjust it to s
 
 ## Time left
 
-The Downloads page tells how long the queue still needs, once three albums have been finished:
+The Downloads page tells how long the queue still needs, once three albums have been finished. The finishing time is said as it can be used: the time of day for what ends within the next 18 hours, the weekday and the time within a week, and beyond a week the date alone (with the year if it is another one), since a time of day means nothing for a queue that needs months:
 
 > Time left: **about 3 d 3 h** · between 3 d 1 h and 3 d 4 h · done around Sat 3:02 PM
 
+> Time left: **about 101 d 23 h** · between 92 d 15 h and 111 d 20 h · done around March 23
+
 A queue mixes albums of ten tracks and albums of five hundred, and nothing says which is which before they run, so the figure is worked out, not read:
 
-- **What an album costs** is learned from the latest finished albums of the queue (the server keeps, for each, its duration, the tracks it wrote and skipped, and its weight): seconds per written track, which includes the speed of the transfers and the wait before each track. An album that was interrupted by a pause is recognised by its duration and left out. An album found already on the disk costs a couple of seconds, so going through an old list again gives a short estimate.
+- **What an album costs** is learned from the latest 200 finished albums (the server keeps, for each, its duration, the tracks it wrote and skipped, and its weight, in `queue-history.json` of the configuration folder: a few kilobytes, and apart from the list, so clearing the finished albums, or the bound of 500 on that list, does not make the estimate start again from nothing): seconds per written track, which includes the speed of the transfers and the wait before each track. An album that was interrupted by a pause is recognised by its duration and left out. An album found already on the disk costs a couple of seconds, so going through an old list again gives a short estimate.
 - **The queue is played through, not multiplied.** The albums that wait are drawn at random from the albums already done (so a queue that holds albums of ten tracks and albums of five hundred is made of both, in their proportions), then gone through as the worker will go through them: the time of the tracks, the wait between two albums, and a long break, of the average length, whenever tracks, albums or megabytes reach their limit. Playing it through is what lets one huge album bring its break sooner than an average one would; an average cannot. The album in progress counts only for what it has left.
 - **Many times.** The queue is played through from 20 to 400 times (fewer for a long queue, whose runs differ little), with the same draws every time, so that the figure does not jitter by itself. The time is the mean of the runs, and the **range is where eight runs in ten fall**; the speed of the transfers is drawn once per run, since a wrong guess about it is wrong for every album. The range **narrows as more albums wait**: wide for a few, a few hours for thousands. Before ten albums are finished, the page says the figure is rough.
 - **The settings are counted for what they are**: change the wait between albums or a break condition and the figure follows at once. A hundred thousand albums are played through in well under a second.
