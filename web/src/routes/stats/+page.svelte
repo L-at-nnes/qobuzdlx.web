@@ -283,6 +283,8 @@
 <style>
 	.page {
 		display: grid;
+		/* Without the bound, the eight periods would widen the page instead of scrolling */
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-6);
 	}
 
