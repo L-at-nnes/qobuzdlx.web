@@ -391,6 +391,9 @@ export const en = {
 	'settings.tags.markers': 'Parental advisory in titles',
 	'settings.tags.explicit_marker': 'Mark explicit titles',
 	'settings.tags.clean_marker': 'Mark clean versions',
+	'settings.tags.hide_original_mix': 'Leave "(Original Mix)" out of titles',
+	'settings.tags.hide_original_mix.hint':
+		'Qobuz adds it to releases as they are, and its Store does not show it. Off, it is kept in tags, file names and folders. Other versions (Extended Mix, Remix...) always stay.',
 	'settings.tags.marker.text': 'Text',
 	'settings.tags.marker.position': 'Position',
 	'marker.prefix': 'Before the title',

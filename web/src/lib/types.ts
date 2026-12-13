@@ -406,6 +406,7 @@ export interface Settings {
 		comment_text: string;
 		explicit_marker: TitleMarker;
 		clean_marker: TitleMarker;
+		hide_original_mix: boolean;
 	};
 	artwork: { embedded_size: ArtworkSize; saved_size: ArtworkSize; save_to_disk: boolean };
 	advanced: {

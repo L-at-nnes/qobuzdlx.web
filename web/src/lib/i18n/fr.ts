@@ -403,6 +403,9 @@ export const fr: Record<Key, Message> = {
 	'settings.tags.markers': 'Avertissement parental dans les titres',
 	'settings.tags.explicit_marker': 'Signaler les titres explicites',
 	'settings.tags.clean_marker': 'Signaler les versions épurées',
+	'settings.tags.hide_original_mix': 'Retirer « (Original Mix) » des titres',
+	'settings.tags.hide_original_mix.hint':
+		"Qobuz l'ajoute aux sorties telles quelles, et son Store ne l'affiche pas. Désactivé, il reste dans les tags, les noms de fichiers et les dossiers. Les autres versions (Extended Mix, Remix...) restent toujours.",
 	'settings.tags.marker.text': 'Texte',
 	'settings.tags.marker.position': 'Position',
 	'marker.prefix': 'Avant le titre',

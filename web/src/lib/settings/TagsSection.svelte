@@ -40,6 +40,12 @@
 		/>
 	{/if}
 
+	<Switch
+		bind:checked={draft.tags.hide_original_mix}
+		label={t('settings.tags.hide_original_mix')}
+		hint={t('settings.tags.hide_original_mix.hint')}
+	/>
+
 	<h3>{t('settings.tags.markers')}</h3>
 	{#each markers as entry (entry.key)}
 		<div class="marker">
