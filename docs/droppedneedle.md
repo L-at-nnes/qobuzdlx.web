@@ -100,6 +100,7 @@ Anything else in the folder (a note you put there, another album) is left alone.
 DroppedNeedle asks for an artist and an album title (and sometimes a year and a track count). The plugin searches Qobuz with them and gives each result a score from 0 to 1:
 
 - the share of the wanted artist and title words found in the result;
+- minus 0.4 when the result carries a number or a numeral that was not asked for (`Silence 2` and `Silence 3` are not `Silence`), and 0.1 per other extra word, at most 0.2 (`Remastered`). The version Qobuz puts in brackets (`Original Mix`) is not counted;
 - minus 0.05 when the track count is known and differs (a deluxe edition against the standard one);
 - minus 0.03 when the year is known and differs.
 
@@ -109,7 +110,7 @@ DroppedNeedle then applies its own policy to the scores: by default it downloads
 
 - **Albums only.** A request for a single track finds nothing in this source.
 - **The quality is QobuzDLX's.** The plugin does not say whether a result is lossless: QobuzDLX decides by its own settings (and falls back as it does for you), and DroppedNeedle judges the files when they land.
-- **It finds the files by time.** QobuzDLX goes through its queue one item at a time, so the plugin takes the audio files written between the start and the end of the album (two seconds of margin each side). Two consequences:
+- **It finds the files by time.** QobuzDLX goes through its queue one item at a time, so the plugin takes the audio files written between the start and the end of the album, never into the album that follows it in the queue, and never the unfinished tracks in the `.qobuzdlx-partial` folder. Two consequences:
   - An album **already in QobuzDLX's folder** writes nothing new, so there is nothing to hand over: the download fails with a message and DroppedNeedle tries its next source. Delete the folder, or let DroppedNeedle's library be the only place albums land.
   - Do not touch the files in the download folder while an album is running (copying other music in, touching dates).
 - **It follows the queue of QobuzDLX.** If someone clears the finished items of QobuzDLX before DroppedNeedle has seen the album end, the album is reported lost and DroppedNeedle tries again elsewhere.
