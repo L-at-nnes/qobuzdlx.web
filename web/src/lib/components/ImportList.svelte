@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { ApiError, api } from '#lib/api.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
+	import { importText } from '#lib/state/enqueue.ts';
 	import { toast } from '#lib/state/toast.svelte.ts';
 	import Button from './Button.svelte';
 
@@ -22,20 +22,7 @@
 
 		busy = true;
 		try {
-			const counts = await api.importList(await file.text());
-			toast.show(
-				t('import.done', {
-					added: counts.added + counts.requeued,
-					duplicates: counts.duplicates,
-					ignored: counts.invalid
-				})
-			);
-		} catch (error) {
-			if (error instanceof ApiError && error.code === 'nothing_to_add') {
-				toast.error(t('import.empty'));
-			} else if (!(error instanceof ApiError && (error.isLocked || error.isSessionExpired))) {
-				toast.error(t('queue.failed'));
-			}
+			await importText(await file.text());
 		} finally {
 			busy = false;
 		}

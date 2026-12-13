@@ -30,3 +30,25 @@ export async function enqueue(items: Wanted[]): Promise<boolean> {
 		return false;
 	}
 }
+
+/** Queues the addresses of a text, one per line, and says what became of them. Returns whether the text was read. */
+export async function importText(text: string): Promise<boolean> {
+	try {
+		const counts = await api.importList(text);
+		toast.show(
+			t('import.done', {
+				added: counts.added + counts.requeued,
+				duplicates: counts.duplicates,
+				ignored: counts.invalid
+			})
+		);
+		return true;
+	} catch (error) {
+		if (error instanceof ApiError && error.code === 'nothing_to_add') {
+			toast.error(t('import.empty'));
+		} else if (!(error instanceof ApiError && (error.isLocked || error.isSessionExpired))) {
+			toast.error(t('queue.failed'));
+		}
+		return false;
+	}
+}
