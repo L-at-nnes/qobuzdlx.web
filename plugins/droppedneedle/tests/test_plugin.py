@@ -166,6 +166,20 @@ class PluginTests(unittest.TestCase):
         self.settings["qobuzdlx_url"] = "http://127.0.0.1:9"
         self.assertEqual(run(self.plugin.search_album("Miles Davis", "Kind of Blue")), [])
 
+    def test_a_sequel_never_scores_as_high_as_the_album_asked_for(self):
+        silence = dict(ALBUM, title="Silence", artist="E-Mantra", version="Original Mix")
+        for title in ("Silence 2", "Silence 3", "Silence II", "Silence Vol. 2"):
+            sequel = dict(silence, title=title, version=None)
+            self.assertLess(self.plugin._score(sequel, "E-Mantra", "Silence", None, None), 0.7, title)
+        self.assertEqual(self.plugin._score(silence, "E-Mantra", "Silence", None, None), 1.0)
+
+    def test_other_extra_words_cost_a_little_but_not_a_sequel(self):
+        deluxe = dict(ALBUM, title="Kind of Blue Remastered", version=None)
+        score = self.plugin._score(deluxe, "Miles Davis", "Kind of Blue", None, None)
+        self.assertTrue(0.7 <= score < 1.0, score)
+        civic = dict(ALBUM, title="Kind of Blue Civic", version=None)
+        self.assertGreaterEqual(self.plugin._score(civic, "Miles Davis", "Kind of Blue", None, None), 0.7)
+
     # download client
 
     def test_enqueue_queues_the_album_with_its_label(self):
@@ -221,6 +235,32 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(Path(done.workspace_path), first.parent)
         self.assertNotIn(str(before), done.file_paths)
         self.assertNotIn(str(after), done.file_paths)
+
+    def test_the_tracks_still_being_written_are_not_the_album(self):
+        start = int(time.time()) - 100
+        done = self.write("Miles Davis/Kind of Blue/01.flac", start + 10)
+        self.write(".qobuzdlx-partial/qbdlx_downloading-1-6.flac", start + 30)
+        self.finished(start)
+        self.assertEqual(run(self.plugin.inspect_materialization(self.handle())).file_paths, [str(done)])
+
+    def test_the_album_that_follows_is_not_claimed(self):
+        start = int(time.time()) - 100
+        mine = self.write("Silence 2/01.flac", start + 10)
+        next_one = self.write("Silence 3/01.flac", start + 31)
+        self.server.state["queue"] = [
+            {"id": "item1", "url": ALBUM["url"], "status": "completed", "started_at": start, "finished_at": start + 31, "downloaded": 1},
+            {"id": "item2", "url": "https://play.qobuz.com/album/zzz", "status": "running", "started_at": start + 30},
+        ]
+        done = run(self.plugin.inspect_materialization(self.handle()))
+        self.assertEqual(done.file_paths, [str(mine)])
+        self.assertNotIn(str(next_one), done.file_paths)
+
+    def test_a_file_of_the_album_before_is_dropped_when_there_are_too_many(self):
+        start = int(time.time()) - 100
+        self.write("Before/01.flac", start)
+        mine = self.write("Mine/01.flac", start + 10)
+        self.queue(status="completed", started_at=start, finished_at=start + 30, downloaded=1)
+        self.assertEqual(run(self.plugin.inspect_materialization(self.handle())).file_paths, [str(mine)])
 
     def test_a_finished_album_with_no_new_file_is_a_failure(self):
         start = int(time.time()) - 100
