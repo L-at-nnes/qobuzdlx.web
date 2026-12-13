@@ -391,7 +391,7 @@ mod tests {
         );
         assert_eq!(
             preview.playlist,
-            "/downloads/Evening Concert/05 - Prelude and Fugue No. 17 in A-Flat Major, BWV 862 (Remastered).flac"
+            "/downloads/Evening Concert/03 - Prelude and Fugue No. 17 in A-Flat Major, BWV 862 (Remastered).flac"
         );
     }
 
@@ -409,15 +409,15 @@ mod tests {
 
     #[test]
     fn the_playlist_preview_follows_the_position_option() {
-        let mut by_position = settings();
-        by_position.advanced.playlist_positions = true;
+        let mut by_album = settings();
+        by_album.advanced.playlist_positions = false;
 
         assert_eq!(
-            preview(&by_position).playlist,
-            "/downloads/Evening Concert/03 - Prelude and Fugue No. 17 in A-Flat Major, BWV 862 (Remastered).flac"
+            preview(&by_album).playlist,
+            "/downloads/Evening Concert/05 - Prelude and Fugue No. 17 in A-Flat Major, BWV 862 (Remastered).flac"
         );
         assert_eq!(
-            preview(&by_position).album,
+            preview(&by_album).album,
             preview(&settings()).album,
             "albums are unaffected"
         );

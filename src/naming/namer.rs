@@ -549,6 +549,8 @@ mod tests {
     fn with_playlist_positions_the_number_is_padded_to_the_size_of_the_playlist() {
         let mut positions = settings();
         positions.advanced.playlist_positions = true;
+        let mut albums = settings();
+        albums.advanced.playlist_positions = false;
         let playlist = Playlist {
             id: 5,
             name: "Mix".into(),
@@ -560,7 +562,7 @@ mod tests {
             ..track()
         };
 
-        let by_album = Namer::new(&settings()).apply(
+        let by_album = Namer::new(&albums).apply(
             "%TrackNumber%",
             Some(&album()),
             Some(&ranked),

@@ -784,12 +784,12 @@ async fn a_playlist_that_does_not_name_the_album_asks_for_the_track() {
 
 #[tokio::test]
 async fn two_tracks_with_the_same_name_in_a_playlist_do_not_overwrite_each_other() {
-    let rig = Rig::new().await;
+    let mut rig = Rig::new().await;
+    // Numbered by their place in their album, both are called "1 - Intro"
+    rig.settings.advanced.playlist_positions = false;
     rig.add_album("a1", "First", "Artist", &[(31, 1, "Intro")]);
     rig.add_album("a2", "Second", "Artist", &[(32, 1, "Intro")]);
     rig.add_playlist(8, "Mix", &[(31, 1), (32, 2)]);
-    // Both are numbered by their position in the playlist, so both are called "1 - Intro"
-    rig.tracks.lock().unwrap().get_mut(&32).unwrap()["position"] = json!(1);
 
     let (result, outcome) = rig.run(ItemKind::Playlist, "8").await;
 
