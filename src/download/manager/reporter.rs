@@ -174,11 +174,19 @@ impl Reporter for ItemReporter {
 
     fn track_saved(&self, saved: TrackSaved) {
         let bytes = std::fs::metadata(&saved.path).map_or(0, |file| file.len());
-        self.inner
-            .count_saved(&saved.album_id, bytes, &saved.quality);
-        if let Some(item) = locked(&self.inner.state).queue.get_mut(&self.item_id) {
-            item.bytes = item.bytes.saturating_add(bytes);
-        }
+        // A playlist counts as one album, whichever albums its tracks come from
+        let playlist = {
+            let mut state = locked(&self.inner.state);
+            state.queue.get_mut(&self.item_id).and_then(|item| {
+                item.bytes = item.bytes.saturating_add(bytes);
+                (item.kind == ItemKind::Playlist).then(|| format!("playlist:{}", item.id))
+            })
+        };
+        self.inner.count_saved(
+            playlist.as_deref().unwrap_or(&saved.album_id),
+            bytes,
+            &saved.quality,
+        );
         self.folders
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

@@ -259,6 +259,30 @@ async fn an_album_is_downloaded_in_the_background() {
 }
 
 #[tokio::test]
+async fn a_playlist_counts_as_one_album_whatever_albums_its_tracks_come_from() {
+    let rig = Rig::new().await;
+    rig.catalogue
+        .add_album("a1", "Kind of Blue", "Miles Davis", &KIND_OF_BLUE);
+    rig.catalogue.add_album(
+        "a2",
+        "A Love Supreme",
+        "John Coltrane",
+        &[(21, 1, "Acknowledgement")],
+    );
+    rig.catalogue
+        .add_playlist(7, "Evening", &[(11, 1), (21, 2), (12, 3)]);
+    let manager = rig.start();
+    let url = "https://play.qobuz.com/playlist/7";
+
+    manager.enqueue(url, Display::default()).unwrap();
+
+    assert_eq!(finished(&manager, url).await, ItemStatus::Completed);
+    let today = manager.stats(0).view.today;
+    assert_eq!(today.tracks, 3);
+    assert_eq!(today.albums, 1);
+}
+
+#[tokio::test]
 async fn the_progress_returns_to_rest_when_the_queue_is_drained() {
     let rig = Rig::new().await;
     rig.catalogue
