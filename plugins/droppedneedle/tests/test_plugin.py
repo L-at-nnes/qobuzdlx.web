@@ -82,6 +82,8 @@ class Fake(BaseHTTPRequestHandler):
             return self._send(200, {"total": 2, "offset": 0, "items": [DELUXE, ALBUM]})
         if path == "/api/downloads":
             return self._send(200, {"queue": state["queue"]})
+        if path == "/api/albums/abc/tracks":
+            return self._send(200, state.get("tracks", []))
         self._send(404, {"error": "not_found", "message": "no"})
 
     def do_DELETE(self):
@@ -272,6 +274,50 @@ class PluginTests(unittest.TestCase):
         mine = self.write("Mine/01.flac", start + 10)
         self.queue(status="completed", started_at=start, finished_at=start + 30, downloaded=1)
         self.assertEqual(run(self.plugin.inspect_materialization(self.handle())).file_paths, [str(mine)])
+
+    TRACKS = [
+        {"title": "Silence", "version": "Original Mix", "number": 1},
+        {"title": "Hymn", "version": "Original Mix", "number": 2},
+        {"title": "Prelude", "version": None, "number": 3},
+    ]
+
+    def test_an_album_already_in_the_folder_is_found_by_the_titles_of_its_tracks(self):
+        start = int(time.time()) - 100
+        self.server.state["tracks"] = self.TRACKS
+        old = start - 5000
+        files = [self.write(f"E-Mantra/Silence/{n}", old) for n in (
+            "01 - Silence (Original Mix).flac", "02 - Hymn (Original Mix).flac", "03 - Prelude.flac")]
+        self.write("E-Mantra/Silence 2/01 - Silence II (Original Mix).flac", old)
+        self.queue(status="completed", started_at=start, finished_at=start + 30, already_there=3)
+        done = run(self.plugin.inspect_materialization(self.handle()))
+        self.assertEqual(done.state, "completed")
+        self.assertEqual(done.file_paths, [str(f) for f in sorted(files)])
+
+    def test_the_tracks_left_alone_are_added_to_the_ones_just_written(self):
+        start = int(time.time()) - 100
+        self.server.state["tracks"] = self.TRACKS
+        self.write("E-Mantra/Silence/01 - Silence (Original Mix).flac", start - 5000)
+        self.write("E-Mantra/Silence/02 - Hymn (Original Mix).flac", start + 10)
+        self.write("E-Mantra/Silence/03 - Prelude.flac", start + 12)
+        self.queue(status="completed", started_at=start, finished_at=start + 30, downloaded=2, already_there=1)
+        done = run(self.plugin.inspect_materialization(self.handle()))
+        self.assertEqual([Path(p).name for p in done.file_paths], [
+            "01 - Silence (Original Mix).flac", "02 - Hymn (Original Mix).flac", "03 - Prelude.flac"])
+
+    def test_titles_left_without_their_version_are_found_too(self):
+        start = int(time.time()) - 100
+        self.server.state["tracks"] = self.TRACKS
+        for name in ("01 - Silence.flac", "02 - Hymn.flac", "03 - Prelude.flac"):
+            self.write(f"E-Mantra/Silence/{name}", start - 5000)
+        self.queue(status="completed", started_at=start, finished_at=start + 30, already_there=3)
+        self.assertEqual(len(run(self.plugin.inspect_materialization(self.handle())).file_paths), 3)
+
+    def test_a_folder_that_shares_one_title_is_not_the_album(self):
+        start = int(time.time()) - 100
+        self.server.state["tracks"] = self.TRACKS
+        self.write("Other/Album/01 - Silence.flac", start - 5000)
+        self.queue(status="completed", started_at=start, finished_at=start + 30, already_there=3)
+        self.assertEqual(run(self.plugin.inspect_materialization(self.handle())).state, "failed")
 
     def test_a_finished_album_with_no_new_file_is_a_failure(self):
         start = int(time.time()) - 100
