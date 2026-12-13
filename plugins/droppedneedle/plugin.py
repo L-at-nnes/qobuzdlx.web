@@ -53,9 +53,23 @@ def _words(text: str) -> set:
     return {word for word in re.split(r"[\W_]+", (text or "").casefold()) if word}
 
 
+# What says "the same album, another edition": never held against a result
+EDITIONS = {
+    "remastered", "remaster", "remasterise", "remasterisé", "deluxe", "edition", "édition", "expanded",
+    "anniversary", "version", "bonus", "tracks", "track", "mix", "mono", "stereo", "original", "special",
+    "reissue", "super", "limited", "collector", "collectors", "explicit", "clean", "live", "ep", "lp",
+    "the", "a", "an", "of", "and", "feat", "featuring", "ft", "with",
+}
+
+
 def _sequels(words: set) -> set:
-    """The words that number a release: 2, 3, ii, iii, vol, part..."""
-    return {w for w in words if w.isdigit() or (w and _ROMAN.fullmatch(w)) or w in {"vol", "volume", "part", "pt"}}
+    """The words that number a release: 2, 3, ii, iii, vol, part... A year (2009) is not a number of
+    a sequel."""
+    return {
+        w
+        for w in words
+        if (w.isdigit() and len(w) <= 2) or (w and _ROMAN.fullmatch(w)) or w in {"vol", "volume", "part", "pt"}
+    }
 
 
 class QobuzdlxError(Exception):
@@ -216,8 +230,8 @@ class QobuzdlxPlugin:
         score = self.ctx.scoring.album_match(artist or "", title or "", shown)
         # "Silence 2" holds every word of "Silence": a result with words that were not asked for is
         # another release. Numbers and numerals (a sequel) weigh more than the other words
-        extra = _words(shown) - _words(f"{artist} {title}")
-        score -= 0.4 if extra & _sequels(extra) else 0.1 * min(len(extra), 2)
+        extra = _words(shown) - _words(f"{artist} {title}") - EDITIONS
+        score -= 0.4 if _sequels(extra) else 0.1 * min(len(extra), 2)
         # Editions of one album look alike: the track count and the year tell them apart
         wanted_count, count = track_count or 0, album.get("tracks_count") or 0
         if wanted_count and count and wanted_count != count:
