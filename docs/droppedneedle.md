@@ -108,7 +108,7 @@ DroppedNeedle then applies its own policy to the scores: by default it downloads
 
 ## Titles with `(Original Mix)`
 
-Qobuz gives some releases (electronic music, mostly) a version on every track and on the album, `Original Mix`, which its web player shows and its Store does not. QobuzDLX writes it into the tags, the file names and the folders, so `Silence` becomes `Silence (Original Mix)` and DroppedNeedle, which compares the tags with MusicBrainz, may find the files too far from the album it asked for.
+Qobuz gives some releases (electronic music, mostly) a version on every track and on the album, `Original Mix`, which its web player shows and its Store does not. QobuzDLX writes it into the tags, the file names and the folders, so `Silence` becomes `Silence (Original Mix)` and DroppedNeedle 3.4.0 refuses the files with `wrong_album`: its check takes every word of the album tag that is not in the requested title (`original`, `mix`) as a sign of another album.
 
 In QobuzDLX, *Settings, Tags*, **Leave "(Original Mix)" out of titles** removes exactly that version, from the tags and from the names. It is off by default, so nothing changes unless you switch it on. Every other version stays, because on a release with several versions of one song they are what tells the tracks apart: `Right Back (Extended Mix)`, `Right Back (Original Extended Mix)` and `Right Back (Anton Firtich Remix)` keep their names, and only a track that Qobuz calls `Right Back (Original Mix)` becomes `Right Back`.
 
