@@ -13,6 +13,7 @@ The plugin only talks to the public HTTP API of QobuzDLX. Nothing in QobuzDLX ch
 import asyncio
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -34,16 +35,27 @@ AUDIO_EXTENSIONS = {".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav"}
 # What QobuzDLX leaves next to the music (the cover, the booklets): swept once the music is gone
 LEFTOVER_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf"}
 
-# QobuzDLX goes through its queue one item at a time, so the files of an album are the audio files
-# written between its start and its end. The margins absorb the rounding of the timestamps.
-BEFORE_START_SECONDS = 2
-AFTER_END_SECONDS = 2
+# QobuzDLX goes through its queue one item at a time, so the files of an album are the ones written
+# between its start and its end, and before the next album started. Its timestamps are whole seconds,
+# so a file is placed by the whole second it was written in.
 
 # How much of the queue is read to find an album: the running item is always in it.
 QUEUE_PENDING = 500
 QUEUE_FINISHED = 200
 
 SEARCH_LIMIT = 10
+
+
+_ROMAN = re.compile(r"(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})")
+
+
+def _words(text: str) -> set:
+    return {word for word in re.split(r"[\W_]+", (text or "").casefold()) if word}
+
+
+def _sequels(words: set) -> set:
+    """The words that number a release: 2, 3, ii, iii, vol, part..."""
+    return {w for w in words if w.isdigit() or (w and _ROMAN.fullmatch(w)) or w in {"vol", "volume", "part", "pt"}}
 
 
 class QobuzdlxError(Exception):
@@ -200,8 +212,12 @@ class QobuzdlxPlugin:
         return []
 
     def _score(self, album: dict, artist: str, title: str, year, track_count) -> float:
-        candidate = f"{album.get('artist', '')} {album.get('title', '')} {album.get('version') or ''}"
-        score = self.ctx.scoring.album_match(artist or "", title or "", candidate)
+        shown = f"{album.get('artist', '')} {album.get('title', '')}"
+        score = self.ctx.scoring.album_match(artist or "", title or "", shown)
+        # "Silence 2" holds every word of "Silence": a result with words that were not asked for is
+        # another release. Numbers and numerals (a sequel) weigh more than the other words
+        extra = _words(shown) - _words(f"{artist} {title}")
+        score -= 0.4 if extra & _sequels(extra) else 0.1 * min(len(extra), 2)
         # Editions of one album look alike: the track count and the year tell them apart
         wanted_count, count = track_count or 0, album.get("tracks_count") or 0
         if wanted_count and count and wanted_count != count:
@@ -245,7 +261,13 @@ class QobuzdlxPlugin:
         response = await self._call(
             "GET", "/downloads", params={"pending": QUEUE_PENDING, "finished": QUEUE_FINISHED}
         )
-        return next((item for item in response.json().get("queue", []) if item.get("url") == url), None)
+        queue = response.json().get("queue", [])
+        item = next((item for item in queue if item.get("url") == url), None)
+        if item is not None and item.get("started_at") is not None:
+            # What the album before the next one wrote ends where the next one starts
+            later = [o["started_at"] for o in queue if (o.get("started_at") or 0) > item["started_at"]]
+            item["next_started_at"] = min(later, default=None)
+        return item
 
     async def get_status(self, handle: TaskHandle) -> DownloadTaskStatus:
         task_id = (handle.job_name or "").removeprefix("droppedneedle-")
@@ -307,30 +329,45 @@ class QobuzdlxPlugin:
             case _:
                 return DownloadMaterialization(state="failed", mount_healthy=healthy)
 
+    @staticmethod
+    def _window(item: dict) -> tuple[int, int] | None:
+        """The whole seconds in which QobuzDLX wrote this album: from its start to its end, and never
+        into the album that came next."""
+        started = item.get("started_at")
+        if started is None:
+            return None
+        until = int(item.get("finished_at") or time.time())
+        following = item.get("next_started_at")
+        return started, min(until, following) if following else until
+
     async def _files(self, item: dict) -> list[Path]:
         """The audio files QobuzDLX wrote while it was on this item."""
-        directory = self._downloads_dir()
-        started = item.get("started_at")
-        if directory is None or started is None:
+        directory, window = self._downloads_dir(), self._window(item)
+        if directory is None or window is None:
             return []
-        since = started - BEFORE_START_SECONDS
-        until = (item.get("finished_at") or time.time()) + AFTER_END_SECONDS
-        return await asyncio.to_thread(self._scan, directory, since, until)
+        files = await asyncio.to_thread(self._scan, directory, *window)
+        # More files than the album wrote: the first ones are the end of the album before it
+        wrote = item.get("downloaded") or 0
+        return files[-wrote:] if 0 < wrote < len(files) else files
 
     @staticmethod
-    def _scan(directory: Path, since: float, until: float) -> list[Path]:
+    def _scan(directory: Path, since: int, until: int) -> list[Path]:
+        """The audio files written in the window, oldest first. Not what QobuzDLX is still writing:
+        the folders that start with a dot (`.qobuzdlx-partial`) hold unfinished tracks."""
         found = []
-        for folder, _, names in os.walk(directory):
+        for folder, subfolders, names in os.walk(directory):
+            subfolders[:] = [name for name in subfolders if not name.startswith(".")]
             for name in names:
                 path = Path(folder, name)
                 if path.suffix.lower() not in AUDIO_EXTENSIONS:
                     continue
                 try:
-                    if since <= path.stat().st_mtime <= until:
-                        found.append(path)
+                    written = path.stat().st_mtime
                 except OSError:
                     continue
-        return sorted(found)
+                if since <= int(written) <= until:
+                    found.append((written, path))
+        return [path for _, path in sorted(found)]
 
     async def abort(self, handle: TaskHandle) -> bool:
         try:
@@ -364,29 +401,27 @@ class QobuzdlxPlugin:
         return True
 
     async def _sweep(self, item: dict) -> None:
-        directory = self._downloads_dir()
-        started = item.get("started_at")
-        if directory is None or started is None:
+        directory, window = self._downloads_dir(), self._window(item)
+        if directory is None or window is None:
             return
-        since = started - BEFORE_START_SECONDS
-        until = (item.get("finished_at") or time.time()) + AFTER_END_SECONDS
         try:
-            await asyncio.to_thread(self._sweep_leftovers, directory, since, until)
+            await asyncio.to_thread(self._sweep_leftovers, directory, *window)
         except OSError as exc:
             self.ctx.logger.warning("could not sweep %s: %s", item.get("label"), exc)
 
     @staticmethod
-    def _sweep_leftovers(directory: Path, since: float, until: float) -> None:
+    def _sweep_leftovers(directory: Path, since: int, until: int) -> None:
         """Deletes the covers and booklets written in the window from the folders that no longer
         hold any music, then the folders that are empty. Never the downloads folder itself."""
         root = directory.resolve()
-        for folder, _, names in os.walk(root):
+        for folder, subfolders, names in os.walk(root):
+            subfolders[:] = [name for name in subfolders if not name.startswith(".")]
             leftovers = []
             for name in names:
                 path = Path(folder, name)
                 if path.suffix.lower() in LEFTOVER_EXTENSIONS and not path.is_symlink():
                     try:
-                        if since <= path.stat().st_mtime <= until:
+                        if since <= int(path.stat().st_mtime) <= until:
                             leftovers.append(path)
                     except OSError:
                         continue
