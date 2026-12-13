@@ -7,7 +7,7 @@
 	import StatsChart from '#lib/components/StatsChart.svelte';
 	import { formatBytes, formatDuration, formatSpeed } from '#lib/format.ts';
 	import { locale, t, type Key } from '#lib/i18n/index.svelte.ts';
-	import { barsFor, holdsOf, PERIODS, type Period, share } from '#lib/stats.ts';
+	import { barsFor, holdsOf, type Metric, PERIODS, type Period, share } from '#lib/stats.ts';
 	import type { StatsReport } from '#lib/types.ts';
 
 	/** How often the figures are read again: the speed is live, the rest moves slowly. */
@@ -16,6 +16,13 @@
 	let report = $state<StatsReport | null>(null);
 	let failed = $state(false);
 	let period = $state<Period>('today');
+	let metric = $state<Metric>('bytes');
+
+	const CHART_TITLES: Record<Metric, Record<'hour' | 'day', Key>> = {
+		bytes: { hour: 'stats.chart.hour', day: 'stats.chart.day' },
+		albums: { hour: 'stats.chart.albums.hour', day: 'stats.chart.albums.day' },
+		tracks: { hour: 'stats.chart.tracks.hour', day: 'stats.chart.tracks.day' }
+	};
 
 	$effect(() => {
 		let stopped = false;
@@ -207,15 +214,29 @@
 		</section>
 
 		<section aria-labelledby="chart-title">
-			<h2 id="chart-title">{chart.grain === 'hour' ? t('stats.chart.hour') : t('stats.chart.day')}</h2>
-			<p class="lead muted">
-				{chart.grain === 'hour' ? t('stats.chart.hourHint') : t('stats.chart.dayHint')}
-			</p>
+			<h2 id="chart-title">{t(CHART_TITLES[metric][chart.grain])}</h2>
+			<div class="chart-head">
+				<p class="lead muted">
+					{chart.grain === 'hour'
+						? t('stats.chart.hourHint')
+						: t(metric === 'bytes' ? 'stats.chart.dayHint' : 'stats.chart.dayHintCount')}
+				</p>
+				<Segmented
+					bind:value={metric}
+					label={t('stats.chart.metric')}
+					options={[
+						{ value: 'bytes', label: t('stats.figure.volume') },
+						{ value: 'albums', label: t('stats.figure.albums') },
+						{ value: 'tracks', label: t('stats.figure.tracks') }
+					]}
+				/>
+			</div>
 			<StatsChart
 				bars={chart.bars}
 				grain={chart.grain}
+				{metric}
 				limit={report.limits.daily_limit_bytes}
-				label={chart.grain === 'hour' ? t('stats.chart.hour') : t('stats.chart.day')}
+				label={t(CHART_TITLES[metric][chart.grain])}
 			/>
 		</section>
 
@@ -309,6 +330,14 @@
 		font-weight: 600;
 		padding-bottom: var(--space-2);
 		border-bottom: 1px solid var(--line);
+	}
+
+	.chart-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--space-3);
 	}
 
 	.lead {

@@ -1,28 +1,35 @@
 <script lang="ts">
 	import { formatBytes } from '#lib/format.ts';
 	import { locale, t } from '#lib/i18n/index.svelte.ts';
-	import { type Grain, heights } from '#lib/stats.ts';
+	import { type Grain, heights, type Metric } from '#lib/stats.ts';
 	import type { StatsBar } from '#lib/types.ts';
 
 	let {
 		bars,
 		grain,
+		metric = 'bytes',
 		limit = 0,
 		label
 	}: {
 		bars: StatsBar[];
 		grain: Grain;
+		/** What a bar stands for; the volume by default. */
+		metric?: Metric;
 		/** The daily limit in bytes, drawn across days. `0`: none. */
 		limit?: number;
 		/** Names the chart for assistive technology. */
 		label: string;
 	} = $props();
 
-	// A limit is a line only where a bar is a day: an hour is not what it measures
-	const ceiling = $derived(grain === 'day' ? limit : 0);
-	const tall = $derived(heights(bars, ceiling));
-	const top = $derived(Math.max(ceiling, ...bars.map((bar) => bar.bytes)));
-	const empty = $derived(bars.every((bar) => bar.bytes === 0));
+	// A limit is a line only where a bar is a day of volume: an hour, or a count, is not what it measures
+	const ceiling = $derived(grain === 'day' && metric === 'bytes' ? limit : 0);
+	const tall = $derived(heights(bars, ceiling, metric));
+	const top = $derived(Math.max(ceiling, ...bars.map((bar) => bar[metric])));
+	const empty = $derived(bars.every((bar) => bar[metric] === 0));
+
+	function figure(value: number): string {
+		return metric === 'bytes' ? formatBytes(value, locale.current) : value.toLocaleString(locale.current);
+	}
 
 	/** The hour or the day that is going on is drawn darker; a day gone by has none. */
 	function going(bar: StatsBar): boolean {
@@ -42,6 +49,7 @@
 		return t('stats.chart.bar', {
 			when: when(bar.at),
 			volume: formatBytes(bar.bytes, locale.current),
+			albums: t('row.albums', { count: bar.albums }),
 			tracks: t('stats.qualities.tracks', { count: bar.tracks })
 		});
 	}
@@ -49,11 +57,11 @@
 
 <figure>
 	<div class="plot">
-		<span class="scale figures" aria-hidden="true">{top > 0 ? formatBytes(top, locale.current) : ''}</span>
+		<span class="scale figures" aria-hidden="true">{top > 0 ? figure(top) : ''}</span>
 		<ol class="bars" aria-label={label}>
 			{#each bars as bar, index (bar.at)}
 				<li class:going={going(bar)} title={said(bar)}>
-					<span class="column" style:height="{Math.max(tall[index], bar.bytes > 0 ? 2 : 0)}%"></span>
+					<span class="column" style:height="{Math.max(tall[index], bar[metric] > 0 ? 2 : 0)}%"></span>
 					<span class="said">{said(bar)}</span>
 				</li>
 			{/each}

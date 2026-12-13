@@ -71,8 +71,13 @@ export function share(part: number, whole: number): number {
 	return Math.max(0, Math.min(100, (part / whole) * 100));
 }
 
+/** What the chart counts: the volume, the albums or the tracks. */
+export const METRICS = ['bytes', 'albums', 'tracks'] as const;
+
+export type Metric = (typeof METRICS)[number];
+
 /** How tall each bar is, from 0 to 100, against the largest of them or the limit that is drawn. */
-export function heights(bars: StatsBar[], ceiling = 0): number[] {
-	const top = Math.max(ceiling, ...bars.map((bar) => bar.bytes));
-	return bars.map((bar) => (top > 0 ? (bar.bytes / top) * 100 : 0));
+export function heights(bars: StatsBar[], ceiling = 0, metric: Metric = 'bytes'): number[] {
+	const top = Math.max(ceiling, ...bars.map((bar) => bar[metric]));
+	return bars.map((bar) => (top > 0 ? (bar[metric] / top) * 100 : 0));
 }

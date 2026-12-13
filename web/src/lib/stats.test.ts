@@ -52,6 +52,17 @@ describe('the chart of a period', () => {
 		expect(heights(bars, 80)).toEqual([12.5, 50, 0]);
 		expect(heights([bar(0, 0)])).toEqual([0]);
 	});
+
+	it('can count albums or tracks instead of bytes', () => {
+		const bars: StatsBar[] = [
+			{ at: 0, bytes: 900, tracks: 5, albums: 1 },
+			{ at: 1, bytes: 100, tracks: 20, albums: 4 },
+			{ at: 2, bytes: 0, tracks: 0, albums: 0 }
+		];
+		expect(heights(bars, 0, 'albums')).toEqual([25, 100, 0]);
+		expect(heights(bars, 0, 'tracks')).toEqual([25, 100, 0]);
+		expect(heights(bars, 0, 'bytes')[0]).toBe(100);
+	});
 });
 
 describe('what held the queue back', () => {
