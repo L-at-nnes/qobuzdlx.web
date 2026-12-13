@@ -117,7 +117,8 @@ In QobuzDLX, *Settings, Tags*, **Leave "(Original Mix)" out of titles** removes 
 - **Albums only.** A request for a single track finds nothing in this source.
 - **The quality is QobuzDLX's.** The plugin does not say whether a result is lossless: QobuzDLX decides by its own settings (and falls back as it does for you), and DroppedNeedle judges the files when they land.
 - **It finds the files by time.** QobuzDLX goes through its queue one item at a time, so the plugin takes the audio files written between the start and the end of the album, never into the album that follows it in the queue, and never the unfinished tracks in the `.qobuzdlx-partial` folder. Two consequences:
-  - An album **already in QobuzDLX's folder** writes nothing new, so there is nothing to hand over: the download fails with a message and DroppedNeedle tries its next source. Delete the folder, or let DroppedNeedle's library be the only place albums land.
+  - Tracks **already in QobuzDLX's folder** (an album asked for again after a refused import, or cut short before) are not written again, so they have no date to find them by. For those, the plugin asks QobuzDLX for the titles of the album and takes the folder whose file names carry most of them (with or without the version). It needs the default `{tracknumber} - {tracktitle}`-style names: with templates that leave the title out of the file name, an album already there cannot be found and the download fails with `no new file found`.
+  - Files you **changed by hand** (retagged, renamed) are found by their titles too, as long as the title is still in the name. Moving them elsewhere is not followed: for files you fixed yourself, put them in DroppedNeedle's import folder instead of asking the plugin for them.
   - Do not touch the files in the download folder while an album is running (copying other music in, touching dates).
 - **It follows the queue of QobuzDLX.** If someone clears the finished items of QobuzDLX before DroppedNeedle has seen the album end, the album is reported lost and DroppedNeedle tries again elsewhere.
 - QobuzDLX's own pacing applies: an album waits behind what is already queued, and behind a [rate-limit break](../README.md#the-anti-rate-limit-settings) if there is one. DroppedNeedle waits with it.
@@ -141,7 +142,7 @@ A release that fails DroppedNeedle's checks after its download is **quarantined 
 | `QobuzDLX is not signed in to Qobuz` | Open QobuzDLX in a browser and sign in |
 | `... is not a folder this plugin can see` | The volume is not mounted in DroppedNeedle, or the path in the settings differs from the mount |
 | The album is queued in QobuzDLX but DroppedNeedle never imports it | DroppedNeedle cannot read the files: same user for both containers, same folder mounted. The DroppedNeedle log says what the importer refused |
-| `no new file found` in the log | The album was already in QobuzDLX's folder, see [Limits](#limits) |
+| `no new file found` in the log | Neither the files written for this album nor a folder carrying its titles were found: the names have no track titles, or the files were moved, see [Limits](#limits) |
 | Never picked by itself | Its score is under DroppedNeedle's cut-off: look at the result in a manual search, and at the title Qobuz gives the album |
 
 The log of DroppedNeedle tags the plugin's lines with `plugin=qobuzdlx`.
