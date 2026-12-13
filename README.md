@@ -373,12 +373,12 @@ The **Statistics** tab reads what the downloads did, hour by hour, kept for 35 d
 The history is in `stats.json` of the configuration folder. It starts with the first download made by a version that has it.
 
 <p align="center">
-  <img src="docs/screenshots/stats-dark.png" alt="The Statistics tab on Today: the limits of the last 24 hours, the volume hour by hour, the figures, what held the queue back and the quality served" width="880">
+  <img src="docs/screenshots/stats-dark.png" alt="The Statistics tab on Today: the limits of the last 24 hours, the volume hour by hour with the choice of volume, albums or tracks, the figures, what held the queue back and the quality served" width="880">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/stats-month-light.png" alt="The same tab over 30 days: one bar a day, today included, with the daily limit drawn across" width="430">
-  <img src="docs/screenshots/stats-phone.png" alt="The Statistics tab on a phone" width="240">
+  <img src="docs/screenshots/stats-month-light.png" alt="The same tab over 30 days, counting albums: one bar a day, today included" width="430">
+  <img src="docs/screenshots/stats-phone.png" alt="The Statistics tab on a phone, counting tracks day by day" width="240">
 </p>
 
 ## Importing thousands of links
