@@ -49,6 +49,11 @@ SEARCH_LIMIT = 10
 _ROMAN = re.compile(r"(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})")
 
 
+def _plain(text: str) -> str:
+    """A title as letters and digits only, to compare it with a file name."""
+    return re.sub(r"[\W_]+", "", (text or "").casefold())
+
+
 def _words(text: str) -> set:
     return {word for word in re.split(r"[\W_]+", (text or "").casefold()) if word}
 
@@ -362,7 +367,59 @@ class QobuzdlxPlugin:
         files = await asyncio.to_thread(self._scan, directory, *window)
         # More files than the album wrote: the first ones are the end of the album before it
         wrote = item.get("downloaded") or 0
-        return files[-wrote:] if 0 < wrote < len(files) else files
+        if 0 < wrote < len(files):
+            files = files[-wrote:]
+        # Fewer than the album has: QobuzDLX left alone the tracks that were already in its folder
+        # (an album asked for again, one that was cut short before), which were written earlier
+        if len(files) < wrote + (item.get("already_there") or 0):
+            known = await self._known_files(item, directory)
+            if len(known) > len(files):
+                return known
+        return files
+
+    async def _known_files(self, item: dict, directory: Path) -> list[Path]:
+        """The files of the album already in the folder, found by the titles of its tracks."""
+        album = item.get("url", "").removeprefix(ALBUM_PREFIX)
+        try:
+            tracks = (await self._call("GET", f"/albums/{album}/tracks")).json()
+        except (QobuzdlxError, ValueError) as exc:
+            self.ctx.logger.warning("could not list the tracks of %s: %s", item.get("label"), exc)
+            return []
+        wanted = []
+        for track in tracks:
+            title, version = track.get("title") or "", track.get("version") or ""
+            # With the version in the name, or without it (the option of QobuzDLX that leaves it out)
+            wanted.append({_plain(f"{title} ({version})") if version else "", _plain(title)} - {""})
+        return await asyncio.to_thread(self._find_by_names, directory, wanted)
+
+    @staticmethod
+    def _find_by_names(directory: Path, wanted: list[set]) -> list[Path]:
+        """The folder whose audio files carry the most titles of the album, with those files. A folder
+        has to hold most of the album, or it is another one that shares a title."""
+        folders: dict[Path, dict[int, Path]] = {}
+        for folder, subfolders, names in os.walk(directory):
+            subfolders[:] = [name for name in subfolders if not name.startswith(".")]
+            for name in sorted(names):
+                path = Path(folder, name)
+                if path.suffix.lower() not in AUDIO_EXTENSIONS:
+                    continue
+                stem = _plain(path.stem)
+                for index, titles in enumerate(wanted):
+                    if any(title and title in stem for title in titles):
+                        folders.setdefault(path.parent, {}).setdefault(index, path)
+                        break
+        if not folders:
+            return []
+        best = max(folders, key=lambda folder: len(folders[folder]))
+        if len(folders[best]) * 5 < len(wanted) * 3:
+            return []
+        found = dict(folders[best])
+        if len(found) < len(wanted):
+            # A disc of its own in each folder: the others of the same parent complete the album
+            for folder, matched in folders.items():
+                if folder != best and folder.parent == best.parent:
+                    found.update({index: path for index, path in matched.items() if index not in found})
+        return sorted(found.values())
 
     @staticmethod
     def _scan(directory: Path, since: int, until: int) -> list[Path]:
