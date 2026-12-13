@@ -339,9 +339,18 @@ class QobuzdlxPlugin:
                     # Nothing new was written: the album was already in the folder of QobuzDLX
                     self.ctx.logger.warning("%s: no new file found", item.get("label"))
                     return DownloadMaterialization(state="failed", mount_healthy=healthy)
+                workspace = os.path.commonpath([path.parent for path in files])
+                self.ctx.logger.info(
+                    "%s: handing %d of %d files from %s: %s",
+                    item.get("label"),
+                    len(files),
+                    (item.get("downloaded") or 0) + (item.get("already_there") or 0),
+                    workspace,
+                    ", ".join(sorted({path.parent.name for path in files})),
+                )
                 return DownloadMaterialization(
                     state="completed",
-                    workspace_path=os.path.commonpath([path.parent for path in files]),
+                    workspace_path=workspace,
                     file_paths=[str(path) for path in files],
                     mount_healthy=healthy,
                 )
