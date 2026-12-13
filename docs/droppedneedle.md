@@ -106,6 +106,12 @@ DroppedNeedle asks for an artist and an album title (and sometimes a year and a 
 
 DroppedNeedle then applies its own policy to the scores: by default it downloads by itself from 0.70, offers the result for a person to confirm from 0.50, and shows lower ones last with the reason. Those cut-offs are in DroppedNeedle's download policy settings. The plugin only ranks; it does not decide.
 
+## Titles with `(Original Mix)`
+
+Qobuz gives some releases (electronic music, mostly) a version on every track and on the album, `Original Mix`, which its web player shows and its Store does not. QobuzDLX writes it into the tags, the file names and the folders, so `Silence` becomes `Silence (Original Mix)` and DroppedNeedle, which compares the tags with MusicBrainz, may find the files too far from the album it asked for.
+
+In QobuzDLX, *Settings, Tags*, **Leave "(Original Mix)" out of titles** removes exactly that version, from the tags and from the names. It is off by default, so nothing changes unless you switch it on. Every other version stays, because on a release with several versions of one song they are what tells the tracks apart: `Right Back (Extended Mix)`, `Right Back (Original Extended Mix)` and `Right Back (Anton Firtich Remix)` keep their names, and only a track that Qobuz calls `Right Back (Original Mix)` becomes `Right Back`.
+
 ## Limits
 
 - **Albums only.** A request for a single track finds nothing in this source.
