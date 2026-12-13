@@ -100,7 +100,7 @@ Anything else in the folder (a note you put there, another album) is left alone.
 DroppedNeedle asks for an artist and an album title (and sometimes a year and a track count). The plugin searches Qobuz with them and gives each result a score from 0 to 1:
 
 - the share of the wanted artist and title words found in the result;
-- minus 0.4 when the result carries a number or a numeral that was not asked for (`Silence 2` and `Silence 3` are not `Silence`), and 0.1 per other extra word, at most 0.2 (`Remastered`). The version Qobuz puts in brackets (`Original Mix`) is not counted;
+- minus 0.4 when the result carries a number of one or two digits or a numeral that was not asked for (`Silence 2` and `Silence 3` are not `Silence`), and 0.1 per other extra word, at most 0.2. Words that only say which edition it is (`Remastered`, `Deluxe`, `Edition`, `Anniversary`...), years (`2009`) and the version Qobuz puts in brackets (`Original Mix`) are not counted;
 - minus 0.05 when the track count is known and differs (a deluxe edition against the standard one);
 - minus 0.03 when the year is known and differs.
 
@@ -121,6 +121,10 @@ DroppedNeedle then applies its own policy to the scores: by default it downloads
 DroppedNeedle plugins are not sandboxed: a plugin runs as a program on the DroppedNeedle server. This one is two short files, `plugin.py` and `plugin.toml`; read them before you copy them. It talks only to the address you give it, with the password you give it, and writes nothing: it reads the file names in the download folder.
 
 QobuzDLX is not changed, and the plugin enters it the way a browser does: it unlocks with the password, keeps the cookie in memory and sends it back. Your Qobuz account is never given to DroppedNeedle.
+
+## When DroppedNeedle shows no good result
+
+A release that fails DroppedNeedle's checks after its download is **quarantined for 7 days**: it no longer appears in the results of that album, whatever the plugin says, and the lower-scored ones that are left are shown as weak matches. If the right album has disappeared from the list after a failed attempt, open the **Downloads** page of DroppedNeedle, its quarantine list, and use *Delete & allow retry* on the entries of the plugin.
 
 ## Troubleshooting
 
