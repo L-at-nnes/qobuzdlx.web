@@ -296,6 +296,56 @@ async fn an_album_gives_its_tracks_and_its_cover_in_the_folder_of_the_artist() {
     );
 }
 
+/// A release whose versions Qobuz spells out: the first track is the release as it is.
+fn versioned(rig: &Rig) {
+    rig.add_album(
+        "alb",
+        "Right Back",
+        "E-Mantra",
+        &[(21, 1, "Right Back"), (22, 2, "Right Back")],
+    );
+    rig.change_album("alb", |album| {
+        album["version"] = json!("Original Mix");
+        album["tracks"]["items"][0]["version"] = json!("Original Mix");
+        album["tracks"]["items"][1]["version"] = json!("Extended Mix");
+    });
+    // What the track listing says, and what the track itself says
+    let mut tracks = rig.tracks.lock().unwrap();
+    tracks.get_mut(&21).unwrap()["version"] = json!("Original Mix");
+    tracks.get_mut(&22).unwrap()["version"] = json!("Extended Mix");
+}
+
+#[tokio::test]
+async fn original_mix_stays_in_the_names_unless_the_user_asks_otherwise() {
+    let rig = Rig::new().await;
+    versioned(&rig);
+
+    let (result, _) = rig.run(ItemKind::Album, "alb").await;
+
+    result.unwrap();
+    assert!(
+        rig.file("E-Mantra/Right Back (Original Mix)/1 - Right Back (Original Mix).flac")
+            .exists()
+    );
+}
+
+#[tokio::test]
+async fn original_mix_can_be_left_out_while_the_other_versions_stay() {
+    let mut rig = Rig::new().await;
+    rig.settings.tags.hide_original_mix = true;
+    versioned(&rig);
+
+    let (result, outcome) = rig.run(ItemKind::Album, "alb").await;
+
+    result.unwrap();
+    assert_eq!(outcome.downloaded, 2);
+    assert!(rig.file("E-Mantra/Right Back/1 - Right Back.flac").exists());
+    assert!(
+        rig.file("E-Mantra/Right Back/2 - Right Back (Extended Mix).flac")
+            .exists()
+    );
+}
+
 #[tokio::test]
 async fn running_an_album_again_leaves_every_file_alone() {
     let rig = Rig::new().await;
