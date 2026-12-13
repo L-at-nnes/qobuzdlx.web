@@ -44,6 +44,31 @@ pub fn album_title(album: &Album) -> String {
     }
 }
 
+/// The version Qobuz gives a track that is the release as it is. The Qobuz Store does not show it.
+const PLAIN_VERSION: &str = "Original Mix";
+
+fn is_plain(version: Option<&str>) -> bool {
+    version.is_some_and(|version| version.trim().eq_ignore_ascii_case(PLAIN_VERSION))
+}
+
+/// Takes `(Original Mix)` off a track. `(Original Extended Mix)`, `(Radio Edit)`, a remix and every
+/// other version stay: on a release with several versions of a song, they tell the tracks apart.
+pub fn drop_plain_version(track: &mut Track) {
+    if is_plain(track.version.as_deref()) {
+        track.version = None;
+    }
+}
+
+/// Takes `(Original Mix)` off an album and off the tracks listed in it.
+pub fn drop_plain_versions(album: &mut Album) {
+    if is_plain(album.version.as_deref()) {
+        album.version = None;
+    }
+    if let Some(tracks) = album.tracks.as_mut() {
+        tracks.items.iter_mut().for_each(drop_plain_version);
+    }
+}
+
 /// Merges consecutive identical parenthesised groups, ignoring case: `(Live) (live)` becomes `(Live)`.
 fn collapse_repeated_parentheses(text: &str) -> String {
     let mut result = String::with_capacity(text.len());
@@ -275,5 +300,59 @@ mod tests {
                 .all(|suffix| parental_warning(suffix, true).is_some()
                     && parental_warning(suffix, false).is_some())
         );
+    }
+    fn release() -> Album {
+        serde_json::from_value(serde_json::json!({
+            "id": "a", "title": "Right Back", "version": "Original Mix",
+            "artist": { "id": 1, "name": "E-Mantra" },
+            "tracks": { "total": 3, "offset": 0, "limit": 3, "items": [
+                { "id": 1, "title": "Right Back", "version": "Original Mix" },
+                { "id": 2, "title": "Right Back", "version": "Original Extended Mix" },
+                { "id": 3, "title": "Right Back", "version": "Anton Firtich Remix" },
+            ] },
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn original_mix_is_taken_off_the_album_and_its_tracks() {
+        let mut album = release();
+        drop_plain_versions(&mut album);
+        assert_eq!(album_title(&album), "Right Back");
+        assert_eq!(
+            track_title(&album.tracks.as_ref().unwrap().items[0]),
+            "Right Back"
+        );
+    }
+
+    #[test]
+    fn the_other_versions_stay_because_they_tell_the_tracks_apart() {
+        let mut album = release();
+        drop_plain_versions(&mut album);
+        let titles: Vec<_> = album
+            .tracks
+            .unwrap()
+            .items
+            .iter()
+            .map(track_title)
+            .collect();
+        assert_eq!(
+            titles,
+            [
+                "Right Back",
+                "Right Back (Original Extended Mix)",
+                "Right Back (Anton Firtich Remix)"
+            ]
+        );
+    }
+
+    #[test]
+    fn original_mix_is_recognised_whatever_its_case_and_spaces() {
+        let mut track: Track = serde_json::from_value(
+            serde_json::json!({ "id": 1, "title": "T", "version": " original mix " }),
+        )
+        .unwrap();
+        drop_plain_version(&mut track);
+        assert_eq!(track_title(&track), "T");
     }
 }

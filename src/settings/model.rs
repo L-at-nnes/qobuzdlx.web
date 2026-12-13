@@ -280,6 +280,9 @@ pub struct Tags {
     pub comment_text: String,
     pub explicit_marker: TitleMarker,
     pub clean_marker: TitleMarker,
+    /// Leave `(Original Mix)`, the version Qobuz gives a release as it is, out of titles, tags and
+    /// file names. Any other version stays: it tells tracks apart.
+    pub hide_original_mix: bool,
 }
 
 impl Default for Tags {
@@ -309,6 +312,7 @@ impl Default for Tags {
             comment_text: String::new(),
             explicit_marker: TitleMarker::new(" (Explicit)"),
             clean_marker: TitleMarker::new(" (Clean)"),
+            hide_original_mix: false,
         }
     }
 }

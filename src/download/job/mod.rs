@@ -20,7 +20,7 @@ use super::report::{Outcome, Reporter, StepTrack};
 use super::track::{Context, Environment, TrackError};
 use super::transfer::Error as TransferError;
 use crate::extensions::TrackSaved;
-use crate::naming::Namer;
+use crate::naming::{Namer, drop_plain_version, drop_plain_versions};
 use crate::qobuz::{self, Album, Playlist, Subscription, Track};
 use crate::settings::{ArtworkSize, Settings};
 
@@ -401,7 +401,11 @@ impl Job {
             return Ok(Arc::clone(album));
         }
 
-        let album = Arc::new(self.env.client.album(album_id).await?);
+        let mut album = self.env.client.album(album_id).await?;
+        if self.settings.tags.hide_original_mix {
+            drop_plain_versions(&mut album);
+        }
+        let album = Arc::new(album);
         if self.albums.len() >= ALBUM_CACHE_MAX {
             self.albums.clear();
             self.pictures.clear();
@@ -419,7 +423,15 @@ impl Job {
     async fn track_info(&self, track_id: u64) -> Result<Option<Track>, JobError> {
         self.wait_for_track().await?;
         match self.env.client.track(track_id).await {
-            Ok(track) => Ok(Some(track)),
+            Ok(mut track) => {
+                if self.settings.tags.hide_original_mix {
+                    drop_plain_version(&mut track);
+                    if let Some(album) = track.album.as_mut() {
+                        drop_plain_versions(album);
+                    }
+                }
+                Ok(Some(track))
+            }
             Err(error) if error.status().is_some_and(|status| status.as_u16() == 404) => Ok(None),
             Err(error) => Err(error.into()),
         }

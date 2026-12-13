@@ -8,8 +8,8 @@ mod sanitize;
 
 pub use check::{Issue, IssueKind, Preview, TemplateField, preview, validate};
 pub use credits::{
-    album_title, format_title, is_various_artists, joined_main_artists, parental_warning,
-    track_title,
+    album_title, drop_plain_version, drop_plain_versions, format_title, is_various_artists,
+    joined_main_artists, parental_warning, track_title,
 };
 pub use namer::{DownloadKind, Namer};
 pub use quality::{
