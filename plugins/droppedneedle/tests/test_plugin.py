@@ -173,8 +173,19 @@ class PluginTests(unittest.TestCase):
             self.assertLess(self.plugin._score(sequel, "E-Mantra", "Silence", None, None), 0.7, title)
         self.assertEqual(self.plugin._score(silence, "E-Mantra", "Silence", None, None), 1.0)
 
+    def test_an_edition_of_the_album_asked_for_still_matches_by_itself(self):
+        for artist, wanted, title in (
+            ("The Beatles", "Abbey Road", "Abbey Road (Remastered 2009)"),
+            ("Miles Davis", "Kind of Blue", "Kind of Blue (Legacy Edition)"),
+            ("Daft Punk", "Random Access Memories", "Random Access Memories (10th Anniversary Edition)"),
+            ("AC/DC", "Back in Black", "Back in Black (Deluxe Edition)"),
+            ("Pink Floyd", "The Wall", "The Wall (2011 Remastered)"),
+        ):
+            album = dict(ALBUM, artist=artist, title=title, version=None)
+            self.assertGreaterEqual(self.plugin._score(album, artist, wanted, None, None), 0.7, title)
+
     def test_other_extra_words_cost_a_little_but_not_a_sequel(self):
-        deluxe = dict(ALBUM, title="Kind of Blue Remastered", version=None)
+        deluxe = dict(ALBUM, title="Kind of Blue Sessions", version=None)
         score = self.plugin._score(deluxe, "Miles Davis", "Kind of Blue", None, None)
         self.assertTrue(0.7 <= score < 1.0, score)
         civic = dict(ALBUM, title="Kind of Blue Civic", version=None)
