@@ -46,7 +46,7 @@ I rewrote it because I was not happy with the interface or with the language it 
 <p align="center">
   <img src="docs/screenshots/settings-folders-light.png" alt="The general settings: the download folder and the folder of unfinished downloads" width="430">
 </p>
-- **Tags and covers.** Vorbis comments and ID3v2.4 with every tag switchable, embedded and saved covers at a size you choose, parental advisory markers, optional repair of the missing FLAC checksum. The optional comment is your own text and is visible wherever you share the file.
+- **Tags and covers.** Vorbis comments and ID3v2.4 with every tag switchable, embedded and saved covers at a size you choose, parental advisory markers, an option to leave `(Original Mix)` out of titles (the other versions always stay), optional repair of the missing FLAC checksum. The optional comment is your own text and is visible wherever you share the file.
 - **Naming you control.** Templates with more than thirty variables for artist, album, track, compilation, playlist and disc folders, tried live on an invented release, with the problems of each template pointed out. A template can never leave the download folder.
 - **Playlists** keep their order: tracks numbered by position if you wish, one `.m3u8` per playlist with relative paths, and tracks of the same name from different albums never overwrite each other.
 - **Bonus files** (booklets) are downloaded next to the music.
