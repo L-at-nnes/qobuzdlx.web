@@ -170,6 +170,10 @@ export const en = {
 	'import.done': 'Imported: {added} added, {duplicates} already in the queue, {ignored} lines ignored.',
 	'import.empty': 'The file holds no address.',
 	'import.tooBig': 'The file is too big (16 MB at most).',
+	'paste.button': 'Paste links',
+	'paste.label': 'Qobuz links',
+	'paste.hint': 'One link per line: an album, a track, a playlist, an artist. The result is the same as importing a file.',
+	'paste.add': 'Add to the queue',
 	'queue.failed': 'The queue could not be reached.',
 
 	// ─── Downloads ───

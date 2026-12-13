@@ -5,6 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import ImportList from '#lib/components/ImportList.svelte';
 	import NowDownloading from '#lib/components/NowDownloading.svelte';
+	import PasteLinks from '#lib/components/PasteLinks.svelte';
 	import QueueEstimate from '#lib/components/QueueEstimate.svelte';
 	import QueueRow from '#lib/components/QueueRow.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -16,6 +17,8 @@
 	const PAGE = 100;
 	/** Beyond this many waiting items, "show all" is not offered: the page would be drawing them all. */
 	const SHOW_ALL_UP_TO = 3000;
+
+	let pasting = $state(false);
 
 	const queue = $derived(downloads.queue);
 
@@ -45,8 +48,22 @@
 <div class="page">
 	<div class="heading">
 		<h1>{t('downloads.title')}</h1>
-		<ImportList />
+		<div class="import">
+			<Button
+				variant="quiet"
+				icon="link"
+				aria-expanded={pasting}
+				onclick={() => (pasting = !pasting)}
+			>
+				{t('paste.button')}
+			</Button>
+			<ImportList />
+		</div>
 	</div>
+
+	{#if pasting}
+		<PasteLinks onclose={() => (pasting = false)} />
+	{/if}
 
 	{#if downloads.progress.halt}
 		<div class="notice" role="alert">
@@ -216,6 +233,12 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
+	}
+
+	.import {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 
 	.toolbar {

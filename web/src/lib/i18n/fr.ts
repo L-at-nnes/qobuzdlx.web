@@ -174,6 +174,10 @@ export const fr: Record<Key, Message> = {
 		'Import : {added} ajoutés, {duplicates} déjà dans la file, {ignored} lignes ignorées.',
 	'import.empty': "Le fichier ne contient aucune adresse.",
 	'import.tooBig': 'Le fichier est trop gros (16 Mo au plus).',
+	'paste.button': 'Coller des liens',
+	'paste.label': 'Liens Qobuz',
+	'paste.hint': "Un lien par ligne : un album, une piste, une playlist, un artiste. Le résultat est le même qu'avec un fichier importé.",
+	'paste.add': 'Ajouter à la file',
 	'queue.invalid': "Une adresse n'a pas été comprise.",
 	'queue.failed': 'La file est injoignable.',
 
