@@ -381,7 +381,7 @@ impl Default for Advanced {
             verify_integrity: true,
             fix_md5: false,
             download_goodies: true,
-            playlist_positions: false,
+            playlist_positions: true,
             playlist_file: true,
             parallel_tracks: 2,
             log_detail: LogDetail::Normal,
