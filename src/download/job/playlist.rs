@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use super::collections::is_gone;
 use super::{Job, JobError};
 use crate::download::item::PlaylistEntry;
 use crate::download::log::LogEvent;
@@ -109,7 +110,17 @@ impl Job {
             self.outcome_changed();
             return Ok(());
         };
-        let album = self.cached_album(&album_id).await?;
+        // An album that Qobuz no longer has costs its track, not the rest of the playlist
+        let album = match self.cached_album(&album_id).await {
+            Ok(album) => album,
+            Err(JobError::Api(error)) if is_gone(&error) => {
+                self.log(LogEvent::AlbumGone { album_id });
+                self.outcome.unavailable();
+                self.outcome_changed();
+                return Ok(());
+            }
+            Err(other) => return Err(other),
+        };
         self.reporter.album(Some(&album));
 
         let folder = self

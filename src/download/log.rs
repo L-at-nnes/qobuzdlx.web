@@ -141,7 +141,8 @@ pub enum LogEvent {
         artist_id: u64,
         error: String,
     },
-    /// An album of a discography, a label or favourites that Qobuz no longer has: it is left alone.
+    /// An album of a discography, a label, favourites or a playlist that Qobuz no longer has: it is
+    /// left alone.
     AlbumGone {
         album_id: String,
     },

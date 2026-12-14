@@ -263,7 +263,7 @@ impl Job {
 }
 
 /// Qobuz answered that this does not exist (any more): it will not appear by asking again.
-fn is_gone(error: &crate::qobuz::Error) -> bool {
+pub(super) fn is_gone(error: &crate::qobuz::Error) -> bool {
     error
         .status()
         .is_some_and(|status| status == wreq::StatusCode::NOT_FOUND)
