@@ -783,6 +783,31 @@ async fn a_playlist_that_does_not_name_the_album_asks_for_the_track() {
 }
 
 #[tokio::test]
+async fn a_playlist_track_whose_album_no_longer_exists_is_left_out_and_the_rest_goes_on() {
+    let rig = Rig::new().await;
+    rig.add_album("a1", "Kind of Blue", "Miles Davis", &KIND_OF_BLUE);
+    rig.add_album(
+        "gone",
+        "A Love Supreme",
+        "John Coltrane",
+        &[(21, 1, "Acknowledgement")],
+    );
+    rig.add_playlist(7, "Evening", &[(11, 1), (21, 2), (12, 3)]);
+    rig.albums.lock().unwrap().remove("gone");
+
+    let (result, outcome) = rig.run(ItemKind::Playlist, "7").await;
+
+    result.unwrap();
+    assert_eq!((outcome.downloaded, outcome.skipped), (2, 1));
+    assert!(rig.file("Evening/1 - So What.flac").exists());
+    assert!(rig.file("Evening/3 - Freddie Freeloader.flac").exists());
+    assert!(
+        rig.recorder
+            .has(|event| matches!(event, LogEvent::AlbumGone { album_id } if album_id == "gone"))
+    );
+}
+
+#[tokio::test]
 async fn two_tracks_with_the_same_name_in_a_playlist_do_not_overwrite_each_other() {
     let mut rig = Rig::new().await;
     // Numbered by their place in their album, both are called "1 - Intro"
