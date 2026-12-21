@@ -164,6 +164,27 @@ class PluginTests(unittest.TestCase):
         self.assertEqual({r.source for r in results}, {"plugin:qobuzdlx"})
         self.assertEqual(json.loads(results[1].plugin.payload)["url"], ALBUM["url"])
 
+    def test_an_album_with_samples_is_offered_for_confirmation_not_downloaded_by_itself(self):
+        self.server.state["tracks"] = [{"streamable": True}] * 4 + [{"streamable": False}]
+        results = run(self.plugin.search_album("Miles Davis", "Kind of Blue", 1959, 5))
+        exact = next(r.plugin for r in results if json.loads(r.plugin.payload)["url"] == ALBUM["url"])
+        self.assertEqual(exact.score, 0.69)
+        self.assertEqual(exact.title, "Miles Davis - Kind of Blue [4/5 tracks available]")
+        # The label sent to QobuzDLX stays the plain name of the album
+        self.assertEqual(json.loads(exact.payload)["label"], "Miles Davis - Kind of Blue")
+
+    def test_a_complete_album_keeps_its_score_and_its_title(self):
+        self.server.state["tracks"] = [{"streamable": True}] * 5
+        results = run(self.plugin.search_album("Miles Davis", "Kind of Blue", 1959, 5))
+        by_title = {r.plugin.title: r.plugin.score for r in results}
+        self.assertEqual(by_title["Miles Davis - Kind of Blue"], 1.0)
+
+    def test_a_server_that_does_not_say_which_tracks_are_samples_changes_nothing(self):
+        self.server.state["tracks"] = [{"title": "So What"}] * 5
+        results = run(self.plugin.search_album("Miles Davis", "Kind of Blue", 1959, 5))
+        by_title = {r.plugin.title: r.plugin.score for r in results}
+        self.assertEqual(by_title["Miles Davis - Kind of Blue"], 1.0)
+
     def test_a_search_that_fails_finds_nothing(self):
         self.settings["qobuzdlx_url"] = "http://127.0.0.1:9"
         self.assertEqual(run(self.plugin.search_album("Miles Davis", "Kind of Blue")), [])
