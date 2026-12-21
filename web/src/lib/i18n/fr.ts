@@ -70,6 +70,8 @@ export const fr: Record<Key, Message> = {
 	'signin.blocked':
 		'Qobuz refuse les requêtes de ce réseau, avant même de regarder le compte. Un VPN ou un serveur hébergé en est la cause habituelle : connectez-vous depuis une autre connexion.',
 	'signin.unavailable': 'Qobuz est injoignable. Réessayez dans un instant.',
+	'shell.version': 'Version {version}',
+	'shell.update': 'La version {version} est disponible',
 	'shell.signedOut':
 		"Non connecté à Qobuz. Ce qui attend reste dans la file et reprend dès la connexion.",
 	'signin.expired': 'La session Qobuz a expiré. Reconnectez-vous.',
