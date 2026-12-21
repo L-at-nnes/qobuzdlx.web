@@ -45,6 +45,7 @@ function track(over: Partial<TrackItem>): TrackItem {
 		bit_depth: 16,
 		sampling_rate: 44.1,
 		parental_warning: false,
+		streamable: true,
 		...over
 	};
 }

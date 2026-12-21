@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.svelte.ts';
+	import { availability } from '#lib/search/availability.ts';
 	import { formatDuration, trackNumber, withVersion } from '#lib/search/ordering.ts';
 	import { search } from '#lib/search/search.svelte.ts';
 	import { trackRow } from '#lib/search/selection.svelte.ts';
 	import type { TrackItem } from '#lib/types.ts';
 	import Button from './Button.svelte';
 	import QualityChip from './QualityChip.svelte';
+	import SampleChip from './SampleChip.svelte';
 
 	let {
 		tracks,
@@ -18,15 +20,34 @@
 	}: { tracks: TrackItem[]; showAlbum?: boolean; list: string; thumbnail?: string } = $props();
 
 	const discs = $derived(new Set(tracks.map((track) => track.disc)).size);
-	const rows = $derived(tracks.map((track) => trackRow(track, thumbnail)));
-	const allPicked = $derived(tracks.every((track) => search.selectedTracks.has(track.id)));
+	const counts = $derived(availability(tracks));
+	// A sample cannot be downloaded: it is not offered to the selection
+	const wanted = $derived(tracks.filter((track) => track.streamable));
+	const rows = $derived(wanted.map((track) => trackRow(track, thumbnail)));
+	const allPicked = $derived(
+		wanted.length > 0 && wanted.every((track) => search.selectedTracks.has(track.id))
+	);
 </script>
 
 {#if tracks.length === 0}
 	<p class="empty muted">{t('row.noTracks')}</p>
 {:else}
 	<div class="bulk">
-		<Button size="sm" variant="ghost" onclick={() => search.selectedTracks.setAll(rows, !allPicked)}>
+		{#if counts.samples > 0}
+			<p class="note muted" role="status">
+				{t('row.samplesNote', {
+					available: counts.available,
+					total: counts.total,
+					count: counts.samples
+				})}
+			</p>
+		{/if}
+		<Button
+			size="sm"
+			variant="ghost"
+			disabled={wanted.length === 0}
+			onclick={() => search.selectedTracks.setAll(rows, !allPicked)}
+		>
 			{allPicked ? t('selection.deselectAll') : t('selection.selectAll')}
 		</Button>
 	</div>
@@ -40,12 +61,15 @@
 			<li
 				class="track"
 				class:picked={search.selectedTracks.has(track.id)}
-				onclick={(event) => search.selectedTracks.toggle(list, rows, track.id, event.shiftKey)}
+				class:sample={!track.streamable}
+				onclick={(event) =>
+					track.streamable && search.selectedTracks.toggle(list, rows, track.id, event.shiftKey)}
 			>
 				<input
 					class="check"
 					type="checkbox"
 					checked={search.selectedTracks.has(track.id)}
+					disabled={!track.streamable}
 					onclick={(event) => {
 						event.stopPropagation();
 						search.selectedTracks.toggle(list, rows, track.id, event.shiftKey);
@@ -60,6 +84,7 @@
 					</span>
 				</span>
 				<span class="aside">
+					{#if !track.streamable}<SampleChip />{/if}
 					<QualityChip bitDepth={track.bit_depth} samplingRate={track.sampling_rate} />
 					<span class="time figures muted">{formatDuration(track.duration)}</span>
 				</span>
@@ -71,8 +96,28 @@
 <style>
 	.bulk {
 		display: flex;
+		align-items: center;
 		justify-content: flex-end;
+		gap: var(--space-3);
 		padding-bottom: var(--space-1);
+	}
+
+	.note {
+		margin-right: auto;
+		font-size: var(--text-sm);
+	}
+
+	.track.sample {
+		color: var(--text-muted);
+		cursor: default;
+	}
+
+	.track.sample .check {
+		cursor: not-allowed;
+	}
+
+	.track.sample .work-title {
+		color: var(--text-muted);
 	}
 
 	.tracks {
