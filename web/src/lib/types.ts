@@ -85,6 +85,15 @@ export interface StatsReport {
 	};
 }
 
+/** The version that runs, and the release that replaces it when there is a newer one. */
+export interface VersionInfo {
+	version: string;
+	/** Whether the settings let the server ask GitHub about newer versions. */
+	update_check: boolean;
+	latest: string | null;
+	release_url: string | null;
+}
+
 export interface SessionInfo {
 	signed_in: boolean;
 	account: Account | null;
@@ -416,6 +425,7 @@ export interface Settings {
 		download_goodies: boolean;
 		playlist_positions: boolean;
 		playlist_file: boolean;
+		update_check: boolean;
 		parallel_tracks: number;
 		log_detail: LogLevel;
 		duplicates: Duplicates;

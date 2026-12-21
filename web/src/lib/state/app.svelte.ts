@@ -1,6 +1,6 @@
 import { ApiError, api, onApiError } from '#lib/api.ts';
 import { locale } from '#lib/i18n/index.svelte.ts';
-import type { AccessStatus, Account, Settings } from '#lib/types.ts';
+import type { AccessStatus, Account, Settings, VersionInfo } from '#lib/types.ts';
 import { downloads } from './downloads.svelte';
 import { vpn } from './vpn.svelte';
 
@@ -23,6 +23,8 @@ class AppState {
 	access = $state<AccessStatus | null>(null);
 	account = $state<Account | null>(null);
 	settings = $state<Settings | null>(null);
+	/** What runs, and the newer release there is, once the server has said. */
+	version = $state<VersionInfo | null>(null);
 	/** Set when Qobuz refused a session that was working, to explain the sign-in screen. */
 	sessionExpired = $state(false);
 	/** A saved session waits for Qobuz to answer: the sign-in screen says it will open by itself. */
@@ -69,6 +71,7 @@ class AppState {
 		// The queue is followed signed in or not: it waits for a session, and says so
 		downloads.connect();
 		vpn.start();
+		void this.loadVersion();
 
 		if (!session.signed_in) {
 			this.account = null;
@@ -127,6 +130,7 @@ class AppState {
 		downloads.disconnect();
 		vpn.stop();
 		this.settings = null;
+		this.version = null;
 		this.phase = 'locked';
 	}
 
@@ -165,10 +169,21 @@ class AppState {
 		this.watchSession();
 	}
 
+	/** Asks which version runs. Not being told is not a problem: the label is left out. */
+	private async loadVersion() {
+		try {
+			this.version = await api.version();
+		} catch {
+			// The label is optional
+		}
+	}
+
 	/** Keeps what the server holds, after the settings page saved it. */
 	adopt(settings: Settings) {
+		const checkChanged = this.settings?.advanced.update_check !== settings.advanced.update_check;
 		this.settings = settings;
 		if (settings.language) locale.set(settings.language);
+		if (checkChanged) void this.loadVersion();
 	}
 }
 

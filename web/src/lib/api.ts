@@ -17,6 +17,7 @@ import type {
 	TemplatePreview,
 	TrackItem,
 	Verdict,
+	VersionInfo,
 	VpnStatus
 } from './types';
 
@@ -121,6 +122,10 @@ export const api = {
 	albumTracks: (id: string) => get<TrackItem[]>(`/api/albums/${encodeURIComponent(id)}/tracks`),
 	playlistTracks: (id: number) => get<TrackItem[]>(`/api/playlists/${id}/tracks`),
 	artistAlbums: (id: number) => get<AlbumItem[]>(`/api/artists/${id}/albums`),
+
+	// ─── Version ───
+	/** The version that runs, and the newer release GitHub knows of, if any. */
+	version: () => get<VersionInfo>('/api/version'),
 
 	// ─── Statistics ───
 	// The days begin where the page's clock says: the server has no time zone of its own
