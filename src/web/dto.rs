@@ -71,6 +71,9 @@ pub struct TrackItem {
     pub bit_depth: u32,
     pub sampling_rate: f64,
     pub parental_warning: bool,
+    /// Whether Qobuz lets the whole track be downloaded. When it does not, the web player offers a
+    /// 30-second sample of it and nothing more.
+    pub streamable: bool,
 }
 
 impl From<&Track> for TrackItem {
@@ -97,6 +100,7 @@ impl From<&Track> for TrackItem {
             bit_depth: track.maximum_bit_depth,
             sampling_rate: track.maximum_sampling_rate,
             parental_warning: track.is_explicit(),
+            streamable: track.is_streamable(),
         }
     }
 }
@@ -301,6 +305,24 @@ mod tests {
         assert_eq!(value["artist"], "Miles Davis");
         assert_eq!(value["album"]["title"], "Kind of Blue");
         assert_eq!(value["duration"], 562);
+    }
+
+    #[test]
+    fn a_track_qobuz_does_not_stream_is_told_apart() {
+        let sample: Track =
+            serde_json::from_value(json!({ "id": 1, "title": "T", "streamable": false })).unwrap();
+        let whole: Track =
+            serde_json::from_value(json!({ "id": 2, "title": "U", "streamable": true })).unwrap();
+        // Qobuz leaves the flag out of some answers: nothing says the track is a sample
+        let unsaid: Track = serde_json::from_value(json!({ "id": 3, "title": "V" })).unwrap();
+
+        let flag = |track: &Track| {
+            serde_json::to_value(TrackItem::from(track)).unwrap()["streamable"].clone()
+        };
+
+        assert_eq!(flag(&sample), json!(false));
+        assert_eq!(flag(&whole), json!(true));
+        assert_eq!(flag(&unsaid), json!(true));
     }
 
     #[test]

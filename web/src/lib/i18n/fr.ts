@@ -132,6 +132,16 @@ export const fr: Record<Key, Message> = {
 		one: '{count} album',
 		other: '{count} albums'
 	},
+	'row.tracksAvailable': {
+		one: '{available}/{count} piste',
+		other: '{available}/{count} pistes'
+	},
+	'row.samplesNote': {
+		one: "{available} pistes sur {total} peuvent être téléchargées : {count} n'est qu'un extrait de 30 secondes.",
+		other: "{available} pistes sur {total} peuvent être téléchargées : {count} ne sont que des extraits de 30 secondes."
+	},
+	'row.sample': 'Extrait 30 s',
+	'row.sample.title': "Qobuz n'offre qu'un extrait de 30 secondes de cette piste : elle ne peut pas être téléchargée.",
 	'row.download': 'Télécharger',
 	'row.downloadAll': 'Tout télécharger',
 	'row.downloaded': 'Téléchargé',

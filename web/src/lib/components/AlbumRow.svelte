@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.svelte.ts';
+	import { availability } from '#lib/search/availability.ts';
 	import { releaseYear, withVersion } from '#lib/search/ordering.ts';
 	import { albumKey, search } from '#lib/search/search.svelte.ts';
 	import { enqueue } from '#lib/state/enqueue.ts';
@@ -23,11 +24,18 @@
 	const key = $derived(albumKey(album.id));
 	const child = $derived(search.children[key]);
 	const title = $derived(withVersion(album.title, album.version));
+	// The search does not say which tracks are only samples: the count is known once the tracks are read
+	const samples = $derived(child?.status === 'ready' ? availability(child.tracks) : null);
+	const tracksCount = $derived(
+		samples && samples.samples > 0
+			? t('row.tracksAvailable', { available: samples.available, count: samples.total })
+			: t('row.tracks', { count: album.tracks_count })
+	);
 	const meta = $derived(
 		[
 			showArtist ? album.artist : '',
 			releaseYear(album.release_date),
-			t('row.tracks', { count: album.tracks_count }),
+			tracksCount,
 			album.label
 		]
 			.filter(Boolean)

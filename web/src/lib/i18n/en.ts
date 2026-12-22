@@ -128,6 +128,16 @@ export const en = {
 		one: '{count} album',
 		other: '{count} albums'
 	},
+	'row.tracksAvailable': {
+		one: '{available}/{count} track',
+		other: '{available}/{count} tracks'
+	},
+	'row.samplesNote': {
+		one: '{available} of {total} tracks can be downloaded: {count} is only a 30-second sample.',
+		other: '{available} of {total} tracks can be downloaded: {count} are only 30-second samples.'
+	},
+	'row.sample': '30 s sample',
+	'row.sample.title': 'Qobuz only offers a 30-second sample of this track: it cannot be downloaded.',
 	'row.download': 'Download',
 	'row.downloadAll': 'Download all',
 	'row.downloaded': 'Downloaded',

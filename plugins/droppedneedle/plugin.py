@@ -45,6 +45,14 @@ QUEUE_FINISHED = 200
 
 SEARCH_LIMIT = 10
 
+# An album with tracks Qobuz only offers as 30-second samples is never downloaded by itself: its score
+# is held under the default cut-off of DroppedNeedle for downloading without asking (0.70), so that a
+# person is offered it and confirms. Only the best results that could be picked are looked into, since
+# each costs a request.
+INCOMPLETE_SCORE_CAP = 0.69
+CHECKED_MIN_SCORE = 0.5
+CHECKED_RESULTS = 3
+
 
 _ROMAN = re.compile(r"(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})")
 
@@ -202,7 +210,7 @@ class QobuzdlxPlugin:
             self.ctx.logger.warning("search failed: %s", exc)
             return []
 
-        results = []
+        found = []
         for album in albums:
             url = album.get("url") or ""
             if not url.startswith(ALBUM_PREFIX):
@@ -211,10 +219,17 @@ class QobuzdlxPlugin:
             if album.get("version"):
                 shown += f" ({album['version']})"
             score = self._score(album, artist_name, album_title, year, track_count)
+            found.append({"album": album, "url": url, "shown": shown, "score": score})
+
+        await self._hold_back_incomplete(found)
+
+        results = []
+        for entry in found:
+            album = entry["album"]
             payload = json.dumps(
                 {
-                    "url": url,
-                    "label": shown,
+                    "url": entry["url"],
+                    "label": entry["shown"],
                     "sub_label": album.get("artist") or None,
                     "thumbnail": album.get("thumbnail") or None,
                 }
@@ -222,10 +237,46 @@ class QobuzdlxPlugin:
             results.append(
                 IndexerResult(
                     source="plugin:qobuzdlx",
-                    plugin=PluginSearchResult(title=shown, score=score, payload=payload),
+                    plugin=PluginSearchResult(title=entry["title"], score=entry["score"], payload=payload),
                 )
             )
         return results
+
+    async def _hold_back_incomplete(self, found: list) -> None:
+        """Marks the best results that Qobuz only partly offers, and keeps them from being picked alone.
+
+        The search of QobuzDLX does not say which tracks are samples; the tracks of an album do. The
+        score of an incomplete album is capped, and its title says how many tracks can be had, which is
+        what DroppedNeedle shows when it asks a person to confirm.
+        """
+        for entry in found:
+            entry["title"] = entry["shown"]
+        best = sorted(
+            (entry for entry in found if entry["score"] >= CHECKED_MIN_SCORE),
+            key=lambda entry: entry["score"],
+            reverse=True,
+        )[:CHECKED_RESULTS]
+        counts = await asyncio.gather(*(self._available_tracks(entry["url"]) for entry in best))
+        for entry, count in zip(best, counts):
+            if count is None:
+                continue
+            available, total = count
+            if available < total:
+                entry["score"] = min(entry["score"], INCOMPLETE_SCORE_CAP)
+                entry["title"] = f"{entry['shown']} [{available}/{total} tracks available]"
+
+    async def _available_tracks(self, url: str) -> tuple[int, int] | None:
+        """(tracks that can be downloaded, tracks) of an album, or None when it could not be read."""
+        album_id = url.removeprefix(ALBUM_PREFIX)
+        try:
+            tracks = (await self._call("GET", f"/albums/{album_id}/tracks", timeout=20.0)).json()
+        except (QobuzdlxError, ValueError):
+            return None
+        if not isinstance(tracks, list) or not tracks:
+            return None
+        # An answer that does not say (an older QobuzDLX) says nothing against the track
+        available = sum(1 for track in tracks if isinstance(track, dict) and track.get("streamable", True))
+        return available, len(tracks)
 
     async def search_track(self, *args, **kwargs) -> list[IndexerResult]:
         return []
