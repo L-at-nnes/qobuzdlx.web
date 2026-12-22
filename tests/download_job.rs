@@ -158,6 +158,87 @@ async fn an_album_missing_its_advertised_track_list_fails() {
     assert_eq!(outcome.downloaded, 0);
 }
 
+/// Answers `album/get` with the album of the rig, but without its tracks until `listed_from` calls
+/// have been made, and with the ids of its tracks when they are asked for apart.
+fn withhold_the_listing(rig: &Rig, listed_from: usize) {
+    let whole = rig.albums.lock().unwrap()["alb"].clone();
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    rig.server.on("/api/album/get", move |call| {
+        if call.param("extra") == "track_ids" {
+            let ids: Vec<u64> = whole["tracks"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|track| track["id"].as_u64().unwrap())
+                .collect();
+            return Reply::json(json!({ "id": "alb", "track_ids": ids }));
+        }
+        let mut album = whole.clone();
+        if calls.fetch_add(1, Ordering::SeqCst) + 1 < listed_from {
+            album["tracks"] = json!(null);
+        }
+        Reply::json(album)
+    });
+}
+
+#[tokio::test]
+async fn an_album_whose_listing_comes_back_empty_once_is_asked_for_again() {
+    let rig = Rig::new().await;
+    rig.add_album("alb", "Kind of Blue", "Miles Davis", &KIND_OF_BLUE);
+    withhold_the_listing(&rig, 2);
+
+    let (result, outcome) = rig.run(ItemKind::Album, "alb").await;
+
+    result.unwrap();
+    assert_eq!(outcome.downloaded, 3);
+}
+
+#[tokio::test]
+async fn an_album_whose_listing_stays_empty_is_had_track_by_track() {
+    let rig = Rig::new().await;
+    rig.add_album("alb", "Kind of Blue", "Miles Davis", &KIND_OF_BLUE);
+    withhold_the_listing(&rig, usize::MAX);
+
+    let (result, outcome) = rig.run(ItemKind::Album, "alb").await;
+
+    result.unwrap();
+    assert_eq!(outcome.downloaded, 3);
+    // The fake's tracks are too bare to be trusted as they are, so each is asked for again when it is
+    // downloaded: what matters is that every track was found by its id
+    let asked: BTreeSet<_> = rig
+        .server
+        .calls_to("/api/track/get")
+        .iter()
+        .map(|call| call.param("track_id").to_owned())
+        .collect();
+    assert_eq!(
+        asked,
+        BTreeSet::from(["11".into(), "12".into(), "13".into()])
+    );
+}
+
+#[tokio::test]
+async fn an_album_with_no_listing_and_no_ids_still_fails_and_says_why() {
+    let rig = Rig::new().await;
+    rig.add_album("alb", "Kind of Blue", "Miles Davis", &KIND_OF_BLUE);
+    let whole = rig.albums.lock().unwrap()["alb"].clone();
+    rig.server.on("/api/album/get", move |_| {
+        let mut album = whole.clone();
+        album["tracks"] = json!(null);
+        Reply::json(album)
+    });
+
+    let (result, outcome) = rig.run(ItemKind::Album, "alb").await;
+
+    let message = result.unwrap_err().to_string();
+    assert!(message.contains("announced 3 tracks"), "{message}");
+    assert!(
+        message.contains("may not be available to this account"),
+        "{message}"
+    );
+    assert_eq!(outcome.downloaded, 0);
+}
+
 #[tokio::test]
 async fn an_album_found_whole_on_the_disk_costs_its_listing_and_nothing_else() {
     let rig = Rig::new().await;
