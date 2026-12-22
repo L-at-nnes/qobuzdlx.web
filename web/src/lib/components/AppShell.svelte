@@ -28,7 +28,27 @@
 
 <div class="shell">
 	<header class="top">
-		<a class="brand" href="/" aria-label={t('app.name')}><Wordmark /></a>
+		<div class="identity">
+			<a class="brand" href="/" aria-label={t('app.name')}><Wordmark /></a>
+			{#if app.version}
+				{#if app.version.latest && app.version.release_url}
+					<a
+						class="update"
+						href={app.version.release_url}
+						target="_blank"
+						rel="noopener noreferrer"
+						title={t('shell.update', { version: app.version.latest })}
+					>
+						<Icon name="download" size={14} />
+						<span class="figures">{app.version.latest}</span>
+					</a>
+				{:else}
+					<span class="version figures" title={t('shell.version', { version: app.version.version })}>
+						v{app.version.version}
+					</span>
+				{/if}
+			{/if}
+		</div>
 
 		<nav class="tabs" aria-label={t('nav.label')}>
 			{#each destinations as destination (destination.href)}
@@ -144,6 +164,36 @@
 		padding: 0 max(var(--space-4), env(safe-area-inset-right)) 0 max(var(--space-4), env(safe-area-inset-left));
 		border-bottom: 1px solid var(--line-soft);
 		background: var(--bg);
+	}
+
+	.identity {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+
+	.version {
+		color: var(--text-muted);
+		font-size: var(--text-xs);
+	}
+
+	.update {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		align-self: center;
+		padding: 2px var(--space-2);
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--accent-ink);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.update:hover {
+		filter: brightness(1.08);
 	}
 
 	.brand {
