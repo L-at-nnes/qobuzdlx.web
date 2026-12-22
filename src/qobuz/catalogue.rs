@@ -61,6 +61,32 @@ impl Client {
         .await
     }
 
+    /// The ids of the tracks of an album, which Qobuz gives apart from the listing: a way to have the
+    /// tracks of an album whose listing came back empty.
+    pub async fn album_track_ids(&self, album_id: &str) -> Result<Vec<u64>> {
+        let answer: serde_json::Value = self
+            .signed_in_get(
+                "album/get",
+                &[
+                    ("album_id", album_id.to_owned()),
+                    ("extra", "track_ids".to_owned()),
+                    ("limit", "1".to_owned()),
+                ],
+            )
+            .await?;
+        let ids: Vec<u64> = answer
+            .get("track_ids")
+            .and_then(serde_json::Value::as_array)
+            .map(|ids| ids.iter().filter_map(serde_json::Value::as_u64).collect())
+            .unwrap_or_default();
+        if ids.is_empty() {
+            return Err(Error::Unexpected(format!(
+                "album/get: no track_ids for album {album_id}"
+            )));
+        }
+        Ok(ids)
+    }
+
     // ─── Track ───
 
     pub async fn track(&self, track_id: u64) -> Result<Track> {

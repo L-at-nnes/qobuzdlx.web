@@ -22,6 +22,12 @@ no account identifier. The lists are cut to their first three entries.
   the job has. Neither answer has a `url` for the track: the address tag always came from the album. So the application does not ask for
   each track of an album, and does not ask for each track of a playlist either (the playlist names
   the album of each track).
+- For some albums the account gets an `album/get` with the tracks announced (`tracks_count`) and none
+  listed, although the same call without a token lists them (checked on two albums of one label, 36
+  and 42 tracks). The application asks again, then asks for the ids with `extra=track_ids` and for
+  each track with `track/get`; when that gives nothing either, the item fails and says the album may not
+  be available to the account. The cause on Qobuz's side was not found: the answers with a token could
+  not be captured without a working account.
 - The edge in front of Qobuz answers `403 Access Denied` in HTML to some VPN servers, for every call;
   others simply do not answer. The API itself answers in JSON.
 - The web player no longer signs in with an e-mail and a password: it uses a browser login, and

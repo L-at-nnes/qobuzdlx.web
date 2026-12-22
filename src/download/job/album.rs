@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_util::StreamExt;
@@ -12,7 +13,7 @@ use crate::download::log::LogEvent;
 use crate::download::report::StepTrack;
 use crate::download::track::{Context, TrackRequest};
 use crate::naming::{DownloadKind, track_title};
-use crate::qobuz::{Album, Goody, Track};
+use crate::qobuz::{Album, Goody, Page, Track};
 use crate::settings::DuplicateMode;
 
 /// What a track downloading beside others knows of the album's run.
@@ -41,10 +42,70 @@ fn share(finished: usize, total: usize) -> u8 {
     u8::try_from(percent.min(100)).unwrap_or(100)
 }
 
+/// Whether Qobuz announced tracks for an album and listed none of them.
+fn lacks_its_tracks(album: &Album) -> bool {
+    album.tracks_count > 0
+        && album
+            .tracks
+            .as_ref()
+            .is_none_or(|page| page.items.is_empty())
+}
+
 impl Job {
+    /// The album with its tracks. Qobuz sometimes announces tracks and lists none for an album that
+    /// plays in its own web player. The listing is asked for again, and when it is still empty the
+    /// tracks are asked for one by one, from the ids Qobuz gives apart from the listing.
+    async fn album_with_tracks(&mut self, album_id: &str) -> Result<Arc<Album>, JobError> {
+        let album = self.cached_album(album_id).await?;
+        if !lacks_its_tracks(&album) {
+            return Ok(album);
+        }
+
+        tracing::warn!(
+            album_id,
+            announced = album.tracks_count,
+            "Qobuz listed no track: asking again"
+        );
+        self.albums.remove(album_id);
+        self.wait(self.env.tuning.backoff * 3).await?;
+        let again = self.cached_album(album_id).await?;
+        if !lacks_its_tracks(&again) {
+            return Ok(again);
+        }
+
+        let ids = match self.env.client.album_track_ids(album_id).await {
+            Ok(ids) => ids,
+            Err(error) => {
+                tracing::warn!(album_id, %error, "the ids of the tracks could not be had either");
+                return Ok(again);
+            }
+        };
+        let mut items = Vec::with_capacity(ids.len());
+        for id in ids {
+            if let Some(track) = self.track_info(id).await? {
+                items.push(track);
+            }
+        }
+        if items.is_empty() {
+            return Ok(again);
+        }
+        items.sort_by_key(|track| (track.media_number, track.track_number));
+        let total = u32::try_from(items.len()).unwrap_or(u32::MAX);
+        let mut whole = (*again).clone();
+        whole.tracks = Some(Page {
+            offset: 0,
+            limit: total,
+            total,
+            items,
+        });
+        let whole = Arc::new(whole);
+        self.albums.insert(album_id.to_owned(), Arc::clone(&whole));
+        Ok(whole)
+    }
+
     /// Downloads an album: its cover, its tracks, and its bonus files.
     pub(super) async fn album(&mut self, album_id: &str) -> Result<(), JobError> {
-        let album = self.cached_album(album_id).await?;
+        let album = self.album_with_tracks(album_id).await?;
         self.reporter.album(Some(&album));
 
         if !album.streamable && self.settings.advanced.streamable_check {
@@ -58,7 +119,7 @@ impl Job {
             .map_or(&[][..], |page| page.items.as_slice());
         if tracks.is_empty() && album.tracks_count > 0 {
             return Err(JobError::Api(crate::qobuz::Error::Unexpected(format!(
-                "album {album_id}: Qobuz announced {} tracks but returned none",
+                "album {album_id}: Qobuz announced {} tracks but returned none, even when asked again and track by track: the album may not be available to this account",
                 album.tracks_count
             ))));
         }
