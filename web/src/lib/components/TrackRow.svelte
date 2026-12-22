@@ -7,6 +7,7 @@
 	import QualityChip from './QualityChip.svelte';
 	import QueueButton from './QueueButton.svelte';
 	import ResultRow from './ResultRow.svelte';
+	import SampleChip from './SampleChip.svelte';
 
 	let { track, rows }: { track: TrackItem; rows: readonly Row<number>[] } = $props();
 
@@ -25,6 +26,7 @@
 	onselect={(range) => search.selectedTracks.toggle('tracks', rows, track.id, range)}
 >
 	{#snippet badges()}
+		{#if !track.streamable}<SampleChip />{/if}
 		<QualityChip bitDepth={track.bit_depth} samplingRate={track.sampling_rate} />
 	{/snippet}
 	{#snippet actions()}

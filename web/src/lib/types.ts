@@ -133,6 +133,8 @@ export interface TrackItem {
 	bit_depth: number;
 	sampling_rate: number;
 	parental_warning: boolean;
+	/** False when Qobuz only offers a 30-second sample of the track. */
+	streamable: boolean;
 }
 
 export interface ArtistItem {
