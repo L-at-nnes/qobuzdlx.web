@@ -24,6 +24,7 @@ I rewrote it because I was not happy with the interface or with the language it 
 ## Features
 
 - **Search** albums, tracks, artists and playlists; sort by title, artist, date, quality, track count, label or duration; keep only Hi-Res; open an album or a playlist to read its tracks (discs, durations, artists), tick only the ones you want and download just those.
+- **Samples are told apart.** When Qobuz only offers a 30-second sample of some tracks of an album (the web player shows them too), the tracks of the opened album mark them, a note counts the tracks that can be downloaded (`18 of 19`), the row of the album says `18/19 tracks`, and *Select all* leaves the samples out. The queue counts them as unavailable, as before. The plugin for DroppedNeedle uses it to ask before taking such an album: see [DroppedNeedle](#droppedneedle).
 - **Select like in a file explorer**: shift-click takes every row from the last click to this one, ctrl-click adds or removes a row, in the results as well as in the tracks of an album or a playlist.
 - **Download** albums, single tracks, playlists, whole discographies, labels and the favourites of the account, in MP3 320, FLAC 16-bit, FLAC up to 24-bit 96 kHz or FLAC up to 24-bit 192 kHz. The default is the highest FLAC. A track that does not exist in the quality asked for is taken in the next one down, and the log says which; a quality that exists but could not be fetched fails the track, to be retried, instead of being quietly replaced by a lower one. FLAC never falls back to MP3, and the log tells the quality that was really served.
 - **A queue that runs unattended.** It survives a restart: what was waiting resumes, files already on disk are recognised, and the saved Qobuz session is opened again. Reorder, skip an album, cancel an item, open the Qobuz page of an item, or of the album in progress, in a new tab, retry only the tracks that failed, or everything that failed with one button. In a discography, a label or the favourites, an album that Qobuz no longer has is left out and said so in the log; one that fails for another reason makes the item fail, and the retry then goes through those albums only.
@@ -68,6 +69,10 @@ I rewrote it because I was not happy with the interface or with the language it 
 </p>
 <p align="center">
   <img src="docs/screenshots/search-phone.png" alt="The search on a phone" width="240">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/samples-light.png" alt="An album opened: the row says 4/5 tracks, a note says 4 of 5 tracks can be downloaded, and the fourth track is marked as a 30-second sample with its checkbox disabled" width="880">
 </p>
 
 ## Running it
@@ -516,7 +521,7 @@ Only the first hundred waiting items and the last twenty finished ones are asked
 
 1. Start the server on another port than the usual one, with throwaway folders: `CONFIG_PATH=/tmp/demo/config DOWNLOADS_PATH=/tmp/demo/music BIND=127.0.0.1:8091 cargo run`.
 2. Start the interface in development, in `web/`: `npm run dev`.
-3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log, `/stats` for the statistics or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected, `scene=vpn_blocked` connected to an address Qobuz refuses, `scene=vpn_searching` looking for another one and `scene=vpn_none` the grey section of an installation without `gluetun`. `scene=update` shows the badge of a newer release in the header.
+3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log, `/stats` for the statistics or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected, `scene=vpn_blocked` connected to an address Qobuz refuses, `scene=vpn_searching` looking for another one and `scene=vpn_none` the grey section of an installation without `gluetun`. `scene=update` shows the badge of a newer release in the header. On the search page, `/?scene=samples` opens an album with a track that Qobuz only gives as a sample.
 
 ## Extensions
 

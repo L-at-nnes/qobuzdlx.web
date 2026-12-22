@@ -104,7 +104,9 @@ DroppedNeedle asks for an artist and an album title (and sometimes a year and a 
 - minus 0.05 when the track count is known and differs (a deluxe edition against the standard one);
 - minus 0.03 when the year is known and differs.
 
-DroppedNeedle then applies its own policy to the scores: by default it downloads by itself from 0.70, offers the result for a person to confirm from 0.50, and shows lower ones last with the reason. Those cut-offs are in DroppedNeedle's download policy settings. The plugin only ranks; it does not decide.
+- **Albums with samples.** Qobuz offers only a 30-second sample of some tracks of some albums (the web player shows them as such), and those tracks cannot be downloaded. For the best three results that could be picked (a score of 0.5 or more), the plugin reads the tracks of the album in QobuzDLX. When some are samples, the score is held at **0.69** at most and the title says how many tracks can be had (`Miles Davis - Kind of Blue [4/5 tracks available]`). That puts it under DroppedNeedle's default cut-off for downloading by itself, so it is offered to a person, who sees the count and confirms, instead of arriving incomplete in the library. It costs one request per album looked into, and nothing when QobuzDLX cannot say.
+
+DroppedNeedle then applies its own policy to the scores: by default it downloads by itself from 0.70, offers the result for a person to confirm from 0.50, and shows lower ones last with the reason. Those cut-offs are in DroppedNeedle's download policy settings. The plugin only ranks; it does not decide. If you changed the cut-off for downloading by itself to 0.69 or less, an incomplete album can be picked by itself again: leave it above that.
 
 ## Titles with `(Original Mix)`
 
