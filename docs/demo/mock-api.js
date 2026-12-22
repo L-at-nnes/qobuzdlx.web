@@ -7,7 +7,7 @@
 // The scene is read from the address of the page: /downloads?scene=break. It is one of queue
 // (the default), short, break, rate_limited, paused or empty; vpn, vpn_blocked and vpn_searching
 // show the VPN connected, connected to an address Qobuz refuses, and looking for another; vpn_none
-// is an installation with no gluetun. update shows the badge of a newer release. /stats shows the statistics page, filled with a month of
+// is an installation with no gluetun. update shows the badge of a newer release. samples shows an opened album with a track Qobuz only gives a sample of. /stats shows the statistics page, filled with a month of
 // downloads. Nothing here talks to Qobuz.
 
 async (page) => {
@@ -517,7 +517,9 @@ async (page) => {
 				duration: [455, 581, 299, 615, 550][index],
 				bit_depth: album.bit_depth,
 				sampling_rate: album.sampling_rate,
-				parental_warning: false
+				parental_warning: false,
+				// samples: the fourth track of an album is only offered as a 30-second sample
+				streamable: !(scene === 'samples' && index === 3)
 			})));
 		}
 		if (path.startsWith('/api/search/')) return json(route, { total: 0, offset: 0, items: [] });
