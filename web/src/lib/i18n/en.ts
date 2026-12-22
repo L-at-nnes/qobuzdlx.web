@@ -67,6 +67,8 @@ export const en = {
 	'signin.blocked':
 		'Qobuz refuses the requests of this network, before it even looks at the account. A VPN or a hosted server is the usual cause: sign in from another connection.',
 	'signin.unavailable': 'Qobuz could not be reached. Try again in a moment.',
+	'shell.version': 'Version {version}',
+	'shell.update': 'Version {version} is available',
 	'shell.signedOut':
 		'Not signed in to Qobuz. What is waiting stays in the queue and goes on once you sign in.',
 	'signin.expired': 'The Qobuz session expired. Sign in again.',
@@ -422,6 +424,9 @@ export const en = {
 	'settings.advanced.download_goodies': 'Download booklets and bonus files',
 	'settings.advanced.playlist_positions': 'Number playlist tracks by their place in the playlist',
 	'settings.advanced.playlist_file': 'Write an .m3u8 file for each playlist',
+	'settings.advanced.update_check': 'Tell me when a new version is released',
+	'settings.advanced.update_check.hint':
+		'The server asks GitHub for the latest release now and then, through the VPN when it is on. Nothing is installed: updating stays up to you.',
 	'settings.advanced.parallel_tracks': 'Tracks of an album downloaded at once',
 	'settings.advanced.parallel_tracks.hint':
 		'Qobuz serves each file at a modest speed: several at once finish a large library much sooner. Lower it if Qobuz starts refusing requests.',

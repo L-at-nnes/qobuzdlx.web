@@ -55,6 +55,7 @@ I rewrote it because I was not happy with the interface or with the language it 
 - **French and English**, two themes (dark and light, following the system or chosen by hand), usable on a phone and installable from the browser.
 - **Extensions.** React to a track saved, an album finished or an empty queue with a program, a webhook or a bit of Rust, without touching the download code. Add one by dropping a folder: see [Extensions](#extensions).
 - **DroppedNeedle.** A plugin makes QobuzDLX a download source of [DroppedNeedle](https://github.com/DroppedNeedle/DroppedNeedle), so that the people who request albums there never see QobuzDLX: see [DroppedNeedle](#droppedneedle).
+- **Version and updates.** The header shows the version that runs. When a newer release is published on GitHub, a badge next to it says so and opens its page: nothing is installed for you, you update when you choose (see [Updating](#updating)). The check is one request to GitHub every 12 hours, through the VPN when it is on, and can be turned off under *Settings, Advanced*.
 - **Protected access.** An optional password (Argon2id, with a progressive lock after wrong attempts and cookies signed by a key kept on disk) keeps the interface, and the Qobuz account behind it, to those who know it. The Qobuz password, if you let it be kept, is enciphered.
 
 <p align="center">
@@ -136,7 +137,7 @@ sudo docker compose pull
 sudo docker compose up -d
 ```
 
-Then open `http://localhost:8080` and sign in to Qobuz. Set `PUBLISH_HOST` to a LAN address if you need to reach it from another machine. The settings, the session and the queue live in a Docker volume and survive an update. To update, `git pull`, then run the same two `docker compose` commands.
+Then open `http://localhost:8080` and sign in to Qobuz. Set `PUBLISH_HOST` to a LAN address if you need to reach it from another machine. The settings, the session and the queue live in a Docker volume and survive an update. To update, `git pull`, then run the same two `docker compose` commands (see [Updating](#updating)).
 
 **With a VPN**, `docker-compose.vpn.yml`: the same application plus a [gluetun](https://github.com/qdm12/gluetun) container. The key of your VPN goes in `.env` (see [Using a VPN](#using-a-vpn)), and you start this file instead of the other one:
 
@@ -254,6 +255,23 @@ The Compose file reads these values from `.env`:
 | `PUID`, `PGID` | `65532` | The user and group the application runs as |
 
 The application runs as an unprivileged user (uid 65532 unless you set `PUID` and `PGID`): a folder of the host given as `DOWNLOADS_DIR` has to belong to it (`sudo chown -R 65532 /srv/music`). To run as your own user, say `PUID=1000` and `PGID=1000`, give a folder of the host for the configuration too (the Docker volume of the image belongs to 65532), and make both belong to that user. With plain Docker, the same is `--user 1000:1000`.
+
+### Updating
+
+The application never updates itself. The version that runs is written in the header of the interface, and when a newer release exists a badge next to it links to the release notes. To update, pull the new image and start it again; the settings, the session and the queue are in the volume and stay:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+(With the VPN file, add `-f docker-compose.vpn.yml` to both commands.) The check asks `api.github.com` for the latest release, once every 12 hours at most, and sends nothing about you or your library; with the VPN on it goes through the VPN like every other request. *Settings, Advanced, Tell me when a new version is released* turns it off, and then the application asks nothing of GitHub.
+
+<p align="center">
+  <img src="docs/screenshots/version-update-light.png" alt="The header with the version and a badge saying that release 1.5.0 is available" width="880">
+</p>
+<p align="center">
+  <img src="docs/screenshots/version-setting-light.png" alt="The advanced settings with the switch that turns the check for new versions off" width="430">
+</p>
 
 ### With plain Docker
 
@@ -498,7 +516,7 @@ Only the first hundred waiting items and the last twenty finished ones are asked
 
 1. Start the server on another port than the usual one, with throwaway folders: `CONFIG_PATH=/tmp/demo/config DOWNLOADS_PATH=/tmp/demo/music BIND=127.0.0.1:8091 cargo run`.
 2. Start the interface in development, in `web/`: `npm run dev`.
-3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log, `/stats` for the statistics or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected, `scene=vpn_blocked` connected to an address Qobuz refuses, `scene=vpn_searching` looking for another one and `scene=vpn_none` the grey section of an installation without `gluetun`.
+3. With Playwright, run [`docs/demo/mock-api.js`](docs/demo/mock-api.js) on a page (it answers the account, the catalogue, the queue and the log, and forwards the settings and the import to the server of step 1), then open `http://localhost:5173/downloads?scene=break`. The scene is one of `queue` (the default), `short`, `break`, `rate_limited`, `paused` or `empty`. Open `/journal` for the log, `/stats` for the statistics or `/settings#rate-limit` for the pacing controls. `/settings?scene=vpn#vpn` shows the VPN connected, `scene=vpn_blocked` connected to an address Qobuz refuses, `scene=vpn_searching` looking for another one and `scene=vpn_none` the grey section of an installation without `gluetun`. `scene=update` shows the badge of a newer release in the header.
 
 ## Extensions
 

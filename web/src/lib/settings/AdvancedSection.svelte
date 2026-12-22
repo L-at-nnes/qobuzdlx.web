@@ -35,6 +35,11 @@
 		label={t('settings.advanced.playlist_positions')}
 	/>
 	<Switch bind:checked={draft.advanced.playlist_file} label={t('settings.advanced.playlist_file')} />
+	<Switch
+		bind:checked={draft.advanced.update_check}
+		label={t('settings.advanced.update_check')}
+		hint={t('settings.advanced.update_check.hint')}
+	/>
 	<SelectField
 		label={t('settings.advanced.parallel_tracks')}
 		hint={t('settings.advanced.parallel_tracks.hint')}

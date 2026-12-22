@@ -8,6 +8,7 @@ use qobuzdlx::download::{Manager, ManagerConfig, Tuning};
 use qobuzdlx::extensions::{self, Extensions};
 use qobuzdlx::qobuz::{Client, ClientConfig, Restored, Sessions};
 use qobuzdlx::settings::SettingsStore;
+use qobuzdlx::update::Updates;
 use qobuzdlx::vpn::{GluetunConfig, Vpn};
 use qobuzdlx::web::{self, AppState, Shared};
 use tokio::net::TcpListener;
@@ -65,6 +66,7 @@ async fn run() -> anyhow::Result<()> {
     tracing::info!(version = VERSION, bind = %config.bind, "starting QobuzDLX");
 
     let http: qobuzdlx::qobuz::profile::Http = Client::http_transport()?.into();
+    let updates = Updates::new(http.clone());
     let client = Client::with_http(ClientConfig::default(), http.clone());
     let settings = SettingsStore::open(&config.config_dir, &config.default_downloads_dir);
     let access = AccessStore::open(&config.config_dir, config.access_password.as_deref())?;
@@ -120,6 +122,7 @@ async fn run() -> anyhow::Result<()> {
         downloads,
         extensions,
         vpn: vpn.clone(),
+        updates,
     });
 
     // With the VPN on, the session is opened once the tunnel is up: before, every request would

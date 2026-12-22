@@ -7,7 +7,7 @@
 // The scene is read from the address of the page: /downloads?scene=break. It is one of queue
 // (the default), short, break, rate_limited, paused or empty; vpn, vpn_blocked and vpn_searching
 // show the VPN connected, connected to an address Qobuz refuses, and looking for another; vpn_none
-// is an installation with no gluetun. /stats shows the statistics page, filled with a month of
+// is an installation with no gluetun. update shows the badge of a newer release. /stats shows the statistics page, filled with a month of
 // downloads. Nothing here talks to Qobuz.
 
 async (page) => {
@@ -464,6 +464,15 @@ async (page) => {
 				account: { id: 1, display_name: 'Démonstration', email: null, plan: 'Studio Premier' },
 				restoring: false,
 				renews_itself: true
+			});
+		}
+		if (path === '/api/version' && method === 'GET') {
+			const latest = scene === 'update' ? '1.5.0' : null;
+			return json(route, {
+				version: '1.4.5',
+				update_check: true,
+				latest,
+				release_url: latest ? `https://github.com/L-at-nnes/qobuzdlx.web/releases/tag/v${latest}` : null
 			});
 		}
 		if (path === '/api/vpn' && method === 'GET' && scene.startsWith('vpn')) return json(route, vpnStatus(scene));

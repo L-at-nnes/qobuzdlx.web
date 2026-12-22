@@ -353,6 +353,9 @@ pub struct Advanced {
     pub playlist_positions: bool,
     /// Write an `.m3u8` file next to the tracks of a playlist.
     pub playlist_file: bool,
+    /// Ask GitHub now and then whether a newer version has been released, and say so. Nothing is
+    /// ever installed: the update stays the user's to make.
+    pub update_check: bool,
     /// How many tracks of an album are downloaded at the same time. Qobuz serves a file at a modest
     /// speed per connection: several at once is what makes a large library finish in days, not weeks.
     pub parallel_tracks: u8,
@@ -383,6 +386,7 @@ impl Default for Advanced {
             download_goodies: true,
             playlist_positions: true,
             playlist_file: true,
+            update_check: true,
             parallel_tracks: 2,
             log_detail: LogDetail::Normal,
             duplicates: DuplicateMode::Skip,

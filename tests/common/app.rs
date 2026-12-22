@@ -8,6 +8,7 @@ use qobuzdlx::download::{Manager, ManagerConfig, Tuning};
 use qobuzdlx::extensions::Extensions;
 use qobuzdlx::qobuz::Sessions;
 use qobuzdlx::settings::{Quality, RateLimit, SettingsStore};
+use qobuzdlx::update::Updates;
 use qobuzdlx::vpn::{GluetunConfig, Vpn};
 use qobuzdlx::web::{self, AppState, Shared};
 use reqwest::header::HeaderMap;
@@ -16,11 +17,13 @@ use tempfile::TempDir;
 use tokio::net::TcpListener;
 
 use super::catalogue::Catalogue;
-use super::session;
+use super::{FakeServer, session};
 
 pub struct TestApp {
     pub base: String,
     pub catalogue: Catalogue,
+    /// Stands for GitHub: what it says is the latest release is set by the test.
+    pub releases: FakeServer,
     pub state: AppState,
     pub music: TempDir,
     pub config: TempDir,
@@ -35,6 +38,7 @@ impl TestApp {
     /// An application protected by a password, as `ACCESS_PASSWORD` would impose it.
     pub async fn start_with(access_password: Option<&str>) -> Self {
         let catalogue = Catalogue::new().await;
+        let releases = FakeServer::start().await;
         let music = TempDir::new().unwrap();
         let config = TempDir::new().unwrap();
 
@@ -67,7 +71,7 @@ impl TestApp {
             GluetunConfig::new(None, None),
         );
         let state = AppState::new(Shared {
-            version: "test",
+            version: "1.0.0",
             config_dir: config.path().to_path_buf(),
             cookie_secure: false,
             access: AccessStore::open(config.path(), access_password).unwrap(),
@@ -79,6 +83,11 @@ impl TestApp {
             downloads,
             extensions: Extensions::default(),
             vpn,
+            updates: Updates::for_repository(
+                wreq::Client::new().into(),
+                "https://github.com/example/project",
+                releases.url(),
+            ),
         });
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -89,6 +98,7 @@ impl TestApp {
         Self {
             base,
             catalogue,
+            releases,
             state,
             music,
             config,

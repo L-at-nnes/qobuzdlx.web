@@ -398,7 +398,7 @@ async fn the_log_is_exported_as_an_english_text_file() {
         "{disposition}"
     );
     assert!(
-        answer.text.starts_with("# QobuzDLX test - "),
+        answer.text.starts_with("# QobuzDLX 1.0.0 - "),
         "{}",
         answer.text
     );

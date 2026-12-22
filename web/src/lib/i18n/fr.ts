@@ -70,6 +70,8 @@ export const fr: Record<Key, Message> = {
 	'signin.blocked':
 		'Qobuz refuse les requêtes de ce réseau, avant même de regarder le compte. Un VPN ou un serveur hébergé en est la cause habituelle : connectez-vous depuis une autre connexion.',
 	'signin.unavailable': 'Qobuz est injoignable. Réessayez dans un instant.',
+	'shell.version': 'Version {version}',
+	'shell.update': 'La version {version} est disponible',
 	'shell.signedOut':
 		"Non connecté à Qobuz. Ce qui attend reste dans la file et reprend dès la connexion.",
 	'signin.expired': 'La session Qobuz a expiré. Reconnectez-vous.',
@@ -435,6 +437,9 @@ export const fr: Record<Key, Message> = {
 	'settings.advanced.download_goodies': 'Télécharger les livrets et les fichiers bonus',
 	'settings.advanced.playlist_positions': 'Numéroter les pistes selon leur place dans la playlist',
 	'settings.advanced.playlist_file': 'Écrire un fichier .m3u8 pour chaque playlist',
+	'settings.advanced.update_check': "Me prévenir quand une nouvelle version est publiée",
+	'settings.advanced.update_check.hint':
+		"Le serveur demande de temps en temps à GitHub quelle est la dernière version, par le VPN quand il est actif. Rien n'est installé : la mise à jour reste de votre ressort.",
 	'settings.advanced.parallel_tracks': "Pistes d'un album téléchargées en même temps",
 	'settings.advanced.parallel_tracks.hint':
 		"Qobuz sert chaque fichier à une vitesse modeste : plusieurs à la fois terminent une grande bibliothèque bien plus tôt. Baissez-le si Qobuz se met à refuser des requêtes.",
