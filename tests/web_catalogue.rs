@@ -166,6 +166,30 @@ async fn the_tracks_of_an_album_are_listed_in_order() {
 }
 
 #[tokio::test]
+async fn the_tracks_of_an_album_say_which_ones_are_only_samples() {
+    let app = TestApp::start().await;
+    app.catalogue.add_album(
+        "alb",
+        "Kind of Blue",
+        "Miles Davis",
+        &[
+            (11, 1, "So What"),
+            (12, 2, "Freddie Freeloader"),
+            (13, 3, "Blue in Green"),
+        ],
+    );
+    app.catalogue.change_album("alb", |album| {
+        album["tracks"]["items"][1]["streamable"] = json!(false);
+    });
+
+    let tracks = app.browser().get("/api/albums/alb/tracks").await.json();
+
+    assert_eq!(tracks[0]["streamable"], true);
+    assert_eq!(tracks[1]["streamable"], false);
+    assert_eq!(tracks[2]["streamable"], true);
+}
+
+#[tokio::test]
 async fn an_album_that_does_not_exist_is_not_found() {
     let app = TestApp::start().await;
 
