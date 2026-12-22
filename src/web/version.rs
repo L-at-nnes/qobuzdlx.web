@@ -12,7 +12,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 #[derive(Serialize)]
-struct Version {
+struct About {
     /// The version that runs: `1.4.5`.
     version: &'static str,
     /// Whether the settings let the application ask GitHub about newer versions.
@@ -23,14 +23,14 @@ struct Version {
     release_url: Option<String>,
 }
 
-async fn read(State(state): State<AppState>) -> Json<Version> {
+async fn read(State(state): State<AppState>) -> Json<About> {
     let update_check = state.settings.get().advanced.update_check;
     let newer = if update_check {
         state.updates.newer_than(state.version).await
     } else {
         None
     };
-    Json(Version {
+    Json(About {
         version: state.version,
         update_check,
         latest: newer.as_ref().map(|release| release.version.clone()),
